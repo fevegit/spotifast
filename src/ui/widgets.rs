@@ -18,8 +18,8 @@ use super::line::{Flow, Line};
 
 pub const CARD_WIDTH: f32 = 172.0;
 /// The cover inside a card, within its 12 point padding.
-pub const CARD_ART: f32 = CARD_WIDTH - 24.0;
-pub const CARD_GAP: f32 = 14.0;
+pub const CARD_ART: f32 = CARD_WIDTH - 16.0;
+pub const CARD_GAP: f32 = 4.0;
 pub const PAGE_PADDING: f32 = 24.0;
 
 /// Draws an image (or a placeholder) in a square.
@@ -3241,7 +3241,7 @@ pub fn card(
         playing,
     } = cover;
     let palette = app.palette;
-    const PAD: f32 = 12.0;
+    const PAD: f32 = 8.0;
     const TITLE_GAP: f32 = 10.0;
     const SUBTITLE_GAP: f32 = 2.0;
     const BOTTOM_PAD: f32 = 8.0;

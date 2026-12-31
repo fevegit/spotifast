@@ -318,9 +318,6 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 }
                 ui.add_space(2.0);
             }
-            if nav_button(ui, &palette, Icon::House, true, &gettext(locale, "Home")).clicked() {
-                app.actions.push(Action::Open(Page::Home));
-            }
             if nav_button(
                 ui,
                 &palette,
@@ -342,6 +339,13 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             .clicked()
             {
                 app.actions.push(Action::Forward);
+            }
+            // Keep Home and search centred on the full window when space permits.
+            let group_width = 32.0 + ITEM_SPACING + 360.0;
+            let target_left = ui.max_rect().center().x - group_width / 2.0;
+            ui.add_space((target_left - ui.cursor().min.x).max(0.0));
+            if nav_button(ui, &palette, Icon::House, true, &gettext(locale, "Home")).clicked() {
+                app.actions.push(Action::Open(Page::Home));
             }
             ui.add_space(8.0);
 
@@ -386,7 +390,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             // then draws.
             let activity = app.background_activity();
             let busy = activity.is_some();
-            let device_width = |labels: bool| badge_width(device_galley.as_ref(), labels);
+            let device_width = |_labels: bool| badge_width(device_galley.as_ref(), false);
             let update_width = |labels: bool| badge_width(update_galley.as_ref(), labels);
             let offline_width = if app.network_reachable {
                 0.0
@@ -439,7 +443,8 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                     labels: false,
                 }
             };
-            let search_width = fit.search;
+            let badge_width = device_width(fit.labels) + update_width(fit.labels);
+            let search_width = (search_room - controls - badge_width).clamp(0.0, 360.0);
             let id = egui::Id::unique("global-search");
             let before = app.search.query.clone();
             if app.search.focus_requested {
@@ -715,14 +720,10 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 // Where playback is.
                 if let Some(galley) = device_galley.filter(|_| shows(Yielding::Device)) {
                     let device = galley.text().to_owned();
-                    let response = badge(ui, &palette, device_icon, galley, fit.labels);
+                    let response = badge(ui, &palette, device_icon, galley, false);
                     // Without its label the badge still has to say where
                     // playback went.
-                    let response = if fit.labels {
-                        response
-                    } else {
-                        response.on_hover_text(device)
-                    };
+                    let response = response.on_hover_text(device);
                     if response.clicked() {
                         app.actions.push(Action::ToggleDevicesPopup);
                     }

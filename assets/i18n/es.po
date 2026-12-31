@@ -4451,3 +4451,12 @@ msgstr ""
 
 #~ msgid "min"
 #~ msgstr "min"
+
+msgid "Your Library"
+msgstr "Tu biblioteca"
+
+msgid "About the artist"
+msgstr "Acerca del artista"
+
+msgid "Filters"
+msgstr "Filtros"

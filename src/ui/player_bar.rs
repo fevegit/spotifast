@@ -628,14 +628,14 @@ fn now_playing_block(app: &mut App, ui: &mut egui::Ui, region: Rect, now: Option
         // A liked heart stays green under the pointer, like shuffle.
         let (icon, color, hover, tooltip) = if saved {
             (
-                Icon::HeartFilled,
+                Icon::CircleCheck,
                 palette.accent,
                 palette.accent_hover,
                 gettext(app.locale, "Add to playlist"),
             )
         } else {
             (
-                Icon::Heart,
+                Icon::CirclePlus,
                 palette.secondary,
                 palette.text,
                 gettext(app.locale, "Save to Liked Songs"),
@@ -775,7 +775,7 @@ fn transport(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, region:
     // above the bar's midline and the progress row 23px below it. Measured
     // on screen this puts equal breathing room above and beneath the
     // cluster.
-    let cy = region.center().y - 8.0;
+    let cy = region.center().y - 7.0;
     let enabled = now.is_some_and(|now| now.can_control) || app.is_connected();
     let playing = now.is_some_and(|now| now.playing);
     let shuffle = now.map_or_else(|| app.playing_context_shuffle(), |now| now.shuffle);
@@ -853,7 +853,7 @@ fn transport(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, region:
         let mut cell = centered(ui, disc);
         theme::circle_spinner(
             &mut cell,
-            36.0,
+            24.0,
             palette.text,
             palette.window,
             &gettext(app.locale, "Loading…"),
@@ -871,7 +871,7 @@ fn transport(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, region:
             id,
             disc,
             icon,
-            36.0,
+            24.0,
             palette.text,
             hover,
             palette.window,

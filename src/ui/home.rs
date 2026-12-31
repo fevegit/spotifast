@@ -191,7 +191,7 @@ fn quick_access(app: &mut App, ui: &mut egui::Ui) {
     let palette = app.palette;
     let tiles = quick_access_tiles(app);
     let available = ui.available_width();
-    let columns = ((available / 160.0).floor() as usize).clamp(2, 4);
+    let columns = ((available / 160.0).floor() as usize).clamp(1, 4);
     let gap = 8.0;
     let tile_width = (available - gap * (columns as f32 - 1.0)) / columns as f32;
     let rows = tiles.len().div_ceil(columns);
@@ -246,15 +246,21 @@ fn quick_access(app: &mut App, ui: &mut egui::Ui) {
                         pos2(cover.right() + 12.0, rect.top()),
                         pos2(rect.right() - play_room, rect.bottom()),
                     );
-                    crate::bidi::paint_line(
-                        &ui.painter().with_clip_rect(text_rect),
-                        text_rect.left(),
-                        text_rect.right(),
-                        rect.center().y,
+                    let painter = ui.painter().with_clip_rect(text_rect);
+                    let galley = crate::bidi::layout(
+                        &painter,
                         name,
                         theme::bold(14.5),
                         palette.text,
+                        text_rect.width().max(1.0),
+                        1,
+                        Some('…'),
                     );
+                    let line = Rect::from_min_max(
+                        pos2(text_rect.left(), rect.center().y - galley.size().y / 2.0),
+                        pos2(text_rect.right(), rect.center().y + galley.size().y / 2.0),
+                    );
+                    painter.galley(crate::bidi::galley_pos(line, &galley), galley, palette.text);
                     if hovered && let Some(uri) = uri {
                         let context_here =
                             app.playing_context_uri().as_deref() == Some(uri.as_str());
