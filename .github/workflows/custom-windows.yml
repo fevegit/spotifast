@@ -73,9 +73,21 @@ jobs:
           cargo test --locked --features demo
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo build --locked --release --features demo
+      - name: Install software OpenGL for visual tests
+        if: steps.sync.outputs.publish == 'true'
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP mesa.7z
+          Invoke-WebRequest 'https://github.com/pal1000/mesa-dist-win/releases/download/26.3.3/mesa3d-26.3.3-release-msvc.7z' -OutFile $archive
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne '13E1EAC06EAE95235D9FC539479E76249AAE620073DB2A9F3724C25A4D92F48C') { throw 'Mesa checksum mismatch' }
+          & 'C:\Program Files\7-Zip\7z.exe' x $archive "-o$env:RUNNER_TEMP\mesa" x64/opengl32.dll x64/libgallium_wgl.dll -y
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item "$env:RUNNER_TEMP\mesa\x64\*.dll" target/release
       - name: Capture and compare demo
         if: steps.sync.outputs.publish == 'true'
         shell: pwsh
+        env:
+          GALLIUM_DRIVER: llvmpipe
         run: |
           python -m pip install pillow cryptography
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
