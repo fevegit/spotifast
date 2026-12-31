@@ -73,7 +73,7 @@ struct Tile {
 }
 
 /// The height of a quick-access tile, and so the side of its cover.
-const TILE_HEIGHT: f32 = 60.0;
+const TILE_HEIGHT: f32 = 56.0;
 /// How many quick-access tiles Home shows, as Spotify does.
 const TILES: usize = 8;
 
@@ -194,7 +194,7 @@ fn quick_access(app: &mut App, ui: &mut egui::Ui) {
     let tiles = quick_access_tiles(app);
     let available = ui.available_width();
     let columns = ((available / 300.0).floor() as usize).clamp(2, 4);
-    let gap = 10.0;
+    let gap = 8.0;
     let tile_width = (available - gap * (columns as f32 - 1.0)) / columns as f32;
     let rows = tiles.len().div_ceil(columns);
     for row in 0..rows {

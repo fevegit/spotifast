@@ -16,6 +16,7 @@ mod lyrics;
 pub mod new_releases;
 pub mod palette;
 pub mod player_bar;
+mod playing_details;
 mod prerelease;
 pub mod queue;
 pub mod radio;
@@ -25,6 +26,7 @@ pub mod show;
 pub mod sidebar;
 pub mod skin_cards;
 mod soloist;
+pub mod spotify_mini;
 pub mod topbar;
 mod update;
 pub mod widgets;
@@ -49,7 +51,6 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     let connecting = matches!(app.auth, AuthStatus::Connecting | AuthStatus::Starting)
         || (app.is_connected() && app.user.is_none());
     if !signed_in {
-        player_bar::end_tint_session(ctx);
         login::show(app, ui, connecting);
         keep_room_for_panels(app, ctx);
         update::show(app, ctx);
@@ -60,7 +61,6 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     }
     let soloist_view = app.soloist_view();
     if soloist_view != crate::app::SoloistView::App {
-        player_bar::end_tint_session(ctx);
         if soloist_view == crate::app::SoloistView::Loading {
             login::show(app, ui, true);
         } else {
@@ -112,6 +112,9 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         }
         if app.show_friends_panel {
             friends::side_panel(app, ui);
+        }
+        if !app.show_queue_panel && !app.show_lyrics_panel && !app.show_friends_panel {
+            playing_details::show(app, ui);
         }
         central(app, ui);
     }
@@ -346,7 +349,17 @@ fn central(app: &mut App, ui: &mut egui::Ui) {
     let palette = app.palette;
     let tint = page_tint(app);
     egui::CentralPanel::default()
-        .frame(Frame::new().fill(palette.window))
+        .frame(
+            Frame::new()
+                .fill(palette.window)
+                .corner_radius(CornerRadius::same(8))
+                .outer_margin(Margin {
+                    left: 4,
+                    right: 4,
+                    top: 8,
+                    bottom: 8,
+                }),
+        )
         .show(ui, |ui| {
             let rect = ui.max_rect();
             let page = app.page().clone();
