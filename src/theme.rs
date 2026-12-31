@@ -43,7 +43,7 @@ impl Palette {
         Self {
             dark: true,
             window: Color32::from_rgb(0x12, 0x12, 0x12),
-            panel: Color32::from_rgb(0x18, 0x18, 0x18),
+            panel: Color32::from_rgb(0x12, 0x12, 0x12),
             surface: Color32::from_rgb(0x24, 0x24, 0x24),
             surface_hover: Color32::from_rgb(0x2a, 0x2a, 0x2a),
             surface_active: Color32::from_rgb(0x33, 0x33, 0x33),
@@ -266,12 +266,12 @@ pub const PLAYER_BAR_HEIGHT: f32 = 66.0;
 /// has to suit the other, or the window would jump on the swap.
 pub const SIDE_PANEL_MIN_WIDTH: f32 = 280.0;
 pub const TOP_BAR_HEIGHT: f32 = 56.0;
-pub const CUSTOM_TOP_BAR_HEIGHT: f32 = 48.0;
+pub const CUSTOM_TOP_BAR_HEIGHT: f32 = 42.0;
 
 /// Keep the custom Windows header close to its 36-point caption controls.
 /// Linux's custom title bar keeps the ordinary height.
 pub fn top_bar_height() -> f32 {
-    if cfg!(windows) && fastframe_titlebar::enabled() {
+    if cfg!(windows) {
         CUSTOM_TOP_BAR_HEIGHT
     } else {
         TOP_BAR_HEIGHT

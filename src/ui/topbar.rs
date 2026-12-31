@@ -341,10 +341,20 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 app.actions.push(Action::Forward);
             }
             // Keep Home and search centred on the full window when space permits.
-            let group_width = 32.0 + ITEM_SPACING + 360.0;
+            let group_width = 36.0 + ITEM_SPACING + 360.0;
             let target_left = ui.max_rect().center().x - group_width / 2.0;
             ui.add_space((target_left - ui.cursor().min.x).max(0.0));
-            if nav_button(ui, &palette, Icon::House, true, &gettext(locale, "Home")).clicked() {
+            if theme::circle_button(
+                ui,
+                Icon::House,
+                36.0,
+                palette.surface,
+                palette.surface_hover,
+                palette.text,
+                &gettext(locale, "Home"),
+            )
+            .clicked()
+            {
                 app.actions.push(Action::Open(Page::Home));
             }
             ui.add_space(8.0);

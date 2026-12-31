@@ -406,13 +406,14 @@ fn sort_menu(app: &mut App, ui: &mut egui::Ui, shelf: Filter, selected: LibraryS
         .find(|(sort, _)| *sort == selected)
         .expect("sort label")
         .1;
-    let response = theme::icon_button(
-        ui,
-        Icon::ListEnd,
-        18.0,
-        app.palette.secondary,
-        app.palette.text,
-        label.as_ref(),
+    let response = ui.add(
+        egui::Button::image_and_text(
+            Icon::ListEnd.image(app.palette.secondary, 16.0),
+            egui::RichText::new(label.as_ref())
+                .font(theme::medium(12.0))
+                .color(app.palette.secondary),
+        )
+        .frame(false),
     );
     fastframe_ui::Menu::new().show(&response, |ui| {
         for (sort, label) in &labels {
@@ -561,7 +562,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     let floating_art = app.settings.sidebar_grid && expanded_art;
     // The traffic lights float over the top-left of the sidebar now, so the
     // first nav row has to start below them.
-    let top = 12
+    let top = 10
         + theme::titlebar_inset(ui.ctx()) as i8
         + super::linux_left_controls_inset(ui.ctx()) as i8;
     let beside = if app.show_queue_panel || app.show_lyrics_panel || app.show_friends_panel {
@@ -572,13 +573,13 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     let fit = super::yielding_panel(
         ui,
         "sidebar",
-        super::SIDEBAR_MIN_WIDTH..=266.0,
-        266.0,
+        super::SIDEBAR_MIN_WIDTH..=278.0,
+        278.0,
         ui.available_width() - super::topbar::least_width(ui.ctx()) - beside,
     );
     let panel = egui::Panel::left("sidebar")
         .resizable(true)
-        .default_size(266.0)
+        .default_size(278.0)
         .size_range(fit.range.clone())
         .show_separator_line(false)
         .frame(
@@ -1064,9 +1065,94 @@ fn contents(app: &mut App, ui: &mut egui::Ui, grid_art: Option<Rect>) {
         });
     });
     ui.add_space(8.0);
-    let sort = selected_sort(app, filter);
+    let label = match filter {
+        Filter::Playlists => gettext(locale, "Playlists"),
+        Filter::Albums => gettext(locale, "Albums"),
+        Filter::Artists => gettext(locale, "Artists"),
+        Filter::Podcasts => gettext(locale, "Podcasts"),
+    };
+    let menu = theme::soft_button(ui, &palette, None, &label, false);
+    fastframe_ui::Menu::new().show(&menu, |ui| {
+        for (value, label) in [
+            (Filter::Playlists, gettext(locale, "Playlists")),
+            (Filter::Albums, gettext(locale, "Albums")),
+            (Filter::Artists, gettext(locale, "Artists")),
+            (Filter::Podcasts, gettext(locale, "Podcasts")),
+        ] {
+            if ui
+                .add(fastframe_ui::MenuItem::new(label.as_ref()).checked(filter == value))
+                .clicked()
+            {
+                filter = value;
+            }
+        }
+        if ui
+            .add(fastframe_ui::MenuItem::new(
+                gettext(
+                    locale,
+                    if app.settings.sidebar_grid {
+                        "Show as list"
+                    } else {
+                        "Show as grid"
+                    },
+                )
+                .as_ref(),
+            ))
+            .clicked()
+        {
+            app.actions
+                .push(Action::SetLibraryGrid(!app.settings.sidebar_grid));
+        }
+        if ui
+            .add(fastframe_ui::MenuItem::new(
+                gettext(locale, "Hide sidebar (Ctrl+B)").as_ref(),
+            ))
+            .clicked()
+        {
+            app.actions.push(Action::ToggleSidebar);
+        }
+        if filter == Filter::Playlists {
+            let by_you = app.settings.library_by_you;
+            if ui
+                .add(
+                    fastframe_ui::MenuItem::new(gettext(locale, "By You").as_ref()).checked(by_you),
+                )
+                .clicked()
+            {
+                app.actions.push(Action::SetLibraryByYou(!by_you));
+            }
+        }
+    });
+    ui.add_space(6.0);
+    let search_id = egui::Id::unique("sidebar-search-visible");
+    let mut searching = ui
+        .data(|data| data.get_temp::<bool>(search_id))
+        .unwrap_or(false);
     ui.horizontal(|ui| {
-        let search_width = (ui.available_width() - 76.0).max(40.0);
+        if theme::icon_button(
+            ui,
+            Icon::Search,
+            18.0,
+            palette.secondary,
+            palette.text,
+            &gettext(locale, "Search Your Library"),
+        )
+        .clicked()
+        {
+            searching = !searching;
+            if !searching {
+                app.library.filter.clear();
+            } else {
+                ui.memory_mut(|m| m.request_focus(egui::Id::unique("sidebar-search")));
+            }
+        }
+        let sort = selected_sort(app, filter);
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            sort_menu(app, ui, filter, sort)
+        });
+    });
+    let sort = selected_sort(app, filter);
+    if searching {
         super::widgets::search_field(
             ui,
             &palette,
@@ -1074,70 +1160,10 @@ fn contents(app: &mut App, ui: &mut egui::Ui, grid_art: Option<Rect>) {
             egui::Id::unique("sidebar-search"),
             &mut app.library.filter,
             &gettext(locale, "Search in Your Library"),
-            search_width,
+            ui.available_width() - 4.0,
         );
-        let menu = theme::icon_button(
-            ui,
-            Icon::ChevronDown,
-            18.0,
-            palette.secondary,
-            palette.text,
-            &gettext(locale, "Filters"),
-        );
-        fastframe_ui::Menu::new().show(&menu, |ui| {
-            for (value, label) in [
-                (Filter::Playlists, gettext(locale, "Playlists")),
-                (Filter::Albums, gettext(locale, "Albums")),
-                (Filter::Artists, gettext(locale, "Artists")),
-                (Filter::Podcasts, gettext(locale, "Podcasts")),
-            ] {
-                if ui
-                    .add(fastframe_ui::MenuItem::new(label.as_ref()).checked(filter == value))
-                    .clicked()
-                {
-                    filter = value;
-                }
-            }
-            if ui
-                .add(fastframe_ui::MenuItem::new(
-                    gettext(
-                        locale,
-                        if app.settings.sidebar_grid {
-                            "Show as list"
-                        } else {
-                            "Show as grid"
-                        },
-                    )
-                    .as_ref(),
-                ))
-                .clicked()
-            {
-                app.actions
-                    .push(Action::SetLibraryGrid(!app.settings.sidebar_grid));
-            }
-            if ui
-                .add(fastframe_ui::MenuItem::new(
-                    gettext(locale, "Hide sidebar (Ctrl+B)").as_ref(),
-                ))
-                .clicked()
-            {
-                app.actions.push(Action::ToggleSidebar);
-            }
-            if filter == Filter::Playlists {
-                let by_you = app.settings.library_by_you;
-                if ui
-                    .add(
-                        fastframe_ui::MenuItem::new(gettext(locale, "By You").as_ref())
-                            .checked(by_you),
-                    )
-                    .clicked()
-                {
-                    app.actions.push(Action::SetLibraryByYou(!by_you));
-                }
-            }
-        });
-        sort_menu(app, ui, filter, sort);
-    });
+    }
+    ui.data_mut(|data| data.insert_temp(search_id, searching));
     ui.data_mut(|data| {
         data.insert_temp(filter_id, filter);
     });

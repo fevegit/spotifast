@@ -382,8 +382,29 @@ const PLAY_COUNT_PAGE: usize = 50;
 const MAX_PLAY_COUNT_ROWS: usize = 1000;
 
 /// Supplementary album or artist data returned by Spotify's Pathfinder queries.
+#[derive(Debug, Default, Clone)]
+pub struct ArtistProfile {
+    pub biography: Option<String>,
+    pub verified: Option<bool>,
+}
+
+fn artist_profile(body: &serde_json::Value) -> ArtistProfile {
+    let profile = body.pointer("/data/artistUnion/profile");
+    ArtistProfile {
+        biography: profile
+            .and_then(|p| p.pointer("/biography/text"))
+            .and_then(|v| v.as_str())
+            .map(crate::util::strip_html)
+            .filter(|s| !s.trim().is_empty()),
+        verified: profile
+            .and_then(|p| p.get("verified"))
+            .and_then(|v| v.as_bool()),
+    }
+}
+
 #[derive(Debug, Default)]
 pub struct PageMetadata {
+    pub artist_profile: Option<ArtistProfile>,
     /// Songs' play counts by track URI, and an artist's monthly listeners
     /// under the artist's own URI.
     pub play_counts: HashMap<String, u64>,
@@ -407,6 +428,7 @@ pub async fn page_metadata(
     let mut counts = HashMap::new();
     let mut unplayable = HashSet::new();
     let mut upcoming = None;
+    let mut profile = None;
     match crate::util::uri_kind(uri) {
         Some("album") => {
             let mut offset = 0;
@@ -455,6 +477,7 @@ pub async fn page_metadata(
                 ),
                 "Spotify could not return this artist overview"
             );
+            profile = Some(artist_profile(&body));
             upcoming = upcoming_release(
                 body.pointer("/data/artistUnion")
                     .ok_or_else(|| anyhow::anyhow!("missing artist overview"))?,
@@ -470,6 +493,7 @@ pub async fn page_metadata(
         _ => anyhow::bail!("Spotify counts plays only for album and artist songs"),
     }
     Ok(PageMetadata {
+        artist_profile: profile,
         play_counts: counts,
         unplayable,
         upcoming,
@@ -2676,6 +2700,21 @@ mod tests {
         assert!(super::upcoming_release(&artist).is_some());
         assert!(super::upcoming_release(&serde_json::json!({"preRelease": "odd"})).is_none());
         assert!(super::upcoming_release(&serde_json::json!({})).is_none());
+    }
+
+    #[test]
+    fn artist_profile_uses_only_returned_fields() {
+        let body = serde_json::json!({"data":{"artistUnion":{"profile":{
+            "biography":{"text":"Hello <b>world</b>"},"verified":true
+        }}}});
+        let profile = super::artist_profile(&body);
+        assert_eq!(profile.biography.as_deref(), Some("Hello world"));
+        assert_eq!(profile.verified, Some(true));
+        assert!(
+            super::artist_profile(&serde_json::json!({}))
+                .biography
+                .is_none()
+        );
     }
 
     #[test]

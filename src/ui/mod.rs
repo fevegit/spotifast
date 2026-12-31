@@ -102,7 +102,11 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         egui::Panel::top("global-topbar")
             .exact_size(theme::top_bar_height() + theme::titlebar_inset(ui.ctx()))
             .show_separator_line(false)
-            .frame(Frame::new().fill(app.palette.window))
+            .frame(Frame::new().fill(if app.palette.dark {
+                Color32::BLACK
+            } else {
+                app.palette.window
+            }))
             .show(ui, |ui| topbar::show(app, ui));
     }
     if app.lyrics_fullscreen.is_some() {
@@ -305,6 +309,9 @@ where
 
 fn page_tint(app: &mut App) -> Option<Color32> {
     let page = app.page().clone();
+    if page == Page::Home {
+        return home::tint(app);
+    }
     let image = match &page {
         Page::Playlist(id) => app
             .playlist_pages
@@ -386,11 +393,12 @@ fn central(app: &mut App, ui: &mut egui::Ui) {
                 if app.album_pages.get(id).is_some_and(|page| page.prerelease.is_some()));
             // Countdown pages own their hero gradient. The generic artwork wash
             // otherwise leaves an unrelated color band behind the search bar.
-            if !countdown
-                && page != Page::Home
-                && let Some((top, bottom)) = header_wash(&palette, overview, tint)
-            {
-                widgets::paint_vertical_gradient(ui, header_rect(rect, scrolled), top, bottom);
+            if !countdown && let Some((top, bottom)) = header_wash(&palette, overview, tint) {
+                let mut wash = header_rect(rect, scrolled);
+                if page == Page::Home {
+                    wash.max.y = wash.min.y + 200.0;
+                }
+                widgets::paint_vertical_gradient(ui, wash, top, bottom);
             }
             ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
             // egui fades a scrolled page's edge into the panel's plain

@@ -12,6 +12,15 @@ use crate::theme::{self, Icon};
 
 use super::widgets::{self, TrackRow};
 
+/// The Home wash follows the first quick-access cover.
+pub(super) fn tint(app: &mut App) -> Option<egui::Color32> {
+    let tile = quick_access_tiles(app).into_iter().next()?;
+    if tile.liked {
+        return Some(egui::Color32::from_rgb(0x50, 0x38, 0xc8));
+    }
+    app.tint_for(tile.image.as_deref())
+}
+
 pub fn show(app: &mut App, ui: &mut egui::Ui) {
     let palette = app.palette;
     if !app.network_reachable {
@@ -39,8 +48,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         });
         return;
     }
-    ui.add_space(6.0);
-    ui.add_space(12.0);
+    ui.add_space(4.0);
     quick_access(app, ui);
     ui.add_space(16.0);
 
@@ -71,7 +79,7 @@ struct Tile {
 }
 
 /// The height of a quick-access tile, and so the side of its cover.
-const TILE_HEIGHT: f32 = 56.0;
+const TILE_HEIGHT: f32 = 49.0;
 /// How many quick-access tiles Home shows, as Spotify does.
 const TILES: usize = 8;
 
@@ -223,6 +231,8 @@ fn quick_access(app: &mut App, ui: &mut egui::Ui) {
                     let hovered = ui.rect_contains_pointer(rect);
                     let fill = if hovered {
                         palette.surface_hover
+                    } else if palette.dark {
+                        egui::Color32::from_white_alpha(25)
                     } else {
                         palette.surface
                     };

@@ -16,7 +16,7 @@ use fastframe_ui::{MenuItem, MenuUi};
 
 use super::line::{Flow, Line};
 
-pub const CARD_WIDTH: f32 = 172.0;
+pub const CARD_WIDTH: f32 = 148.0;
 /// The cover inside a card, within its 12 point padding.
 pub const CARD_ART: f32 = CARD_WIDTH - 16.0;
 pub const CARD_GAP: f32 = 4.0;
@@ -3211,12 +3211,12 @@ impl CardCover {
 /// Fixed height of a [`card`] row for virtualised grids.
 pub fn card_row_height(ui: &mut Ui) -> f32 {
     const PAD: f32 = 12.0;
-    const TITLE_GAP: f32 = 10.0;
+    const TITLE_GAP: f32 = 8.0;
     const SUBTITLE_GAP: f32 = 2.0;
     const BOTTOM_PAD: f32 = 8.0;
     let image_size = CARD_ART;
-    let title_font = theme::semibold(14.0);
-    let subtitle_font = theme::regular(12.5);
+    let title_font = theme::semibold(13.0);
+    let subtitle_font = theme::regular(11.5);
     let (title_row, subtitle_row) = ui.fonts_mut(|fonts| {
         (
             fonts.row_height(&title_font),
@@ -3389,7 +3389,19 @@ pub fn linked_shelf(
     add_contents: impl FnOnce(&mut Ui),
 ) -> bool {
     ui.add_space(8.0);
-    let clicked = theme::link(ui, title, theme::bold(17.0), palette.text).clicked();
+    let mut clicked = false;
+    ui.horizontal(|ui| {
+        clicked |= theme::link(ui, title, theme::bold(16.0), palette.text).clicked();
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            clicked |= theme::link(
+                ui,
+                gettext(locale, "Show all"),
+                theme::medium(12.0),
+                palette.secondary,
+            )
+            .clicked();
+        });
+    });
     shelf_cards(ui, palette, locale, id, add_contents);
     clicked
 }

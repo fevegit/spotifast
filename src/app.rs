@@ -1243,6 +1243,7 @@ pub struct App {
     /// albums and artists in `play_count_reads`, and each of those artists'
     /// monthly listeners by artist URI.
     pub play_counts: HashMap<String, u64>,
+    pub artist_profiles: HashMap<String, crate::session_reads::ArtistProfile>,
     /// Songs of the albums in `play_count_reads` that Spotify says this
     /// account cannot play, by the album's own track URI.
     album_unplayable: HashSet<String>,
@@ -1970,6 +1971,7 @@ impl App {
                 .collect(),
             user_names: HashMap::new(),
             play_counts: HashMap::new(),
+            artist_profiles: HashMap::new(),
             album_unplayable: HashSet::new(),
             play_count_reads: HashMap::new(),
             artist_prereleases: HashMap::new(),
@@ -4711,6 +4713,7 @@ impl App {
         self.artist_prereleases.clear();
         self.artist_metadata_reads.clear();
         self.play_counts.clear();
+        self.artist_profiles.clear();
         self.album_unplayable.clear();
         self.play_count_reads.clear();
         self.play_count_generation = self.play_count_generation.wrapping_add(1);
@@ -9346,6 +9349,9 @@ impl App {
                     has_counts: songs,
                 },
             );
+            if let Some(profile) = &data.artist_profile {
+                self.artist_profiles.insert(uri.clone(), profile.clone());
+            }
             if let Some(upcoming) = &data.upcoming {
                 self.artist_prereleases
                     .insert(uri.clone(), upcoming.clone());
