@@ -113,7 +113,9 @@ def run(exe, args):
                     input_count += 1
                 next_input=elapsed + 0.4
             if os.getenv("SPOTIFAST_BENCH_GPU") and elapsed >= 4 and gpu_job is None:
-                query = f"Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine -Filter \"Name LIKE 'pid_{proc.pid}_%'\" -ErrorAction Stop | Measure-Object UtilizationPercentage -Sum | Select-Object -ExpandProperty Sum"
+                query = (f"$rows=@(Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine "
+                         f"-Filter \"Name LIKE 'pid_{proc.pid}_%'\" -ErrorAction Stop); "
+                         "if ($rows.Count) { @{count=$rows.Count;sum=($rows | Measure-Object UtilizationPercentage -Sum).Sum} | ConvertTo-Json -Compress }")
                 gpu_job=subprocess.Popen(["powershell","-NoProfile","-NonInteractive","-Command",query],
                     stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,creationflags=subprocess.CREATE_NO_WINDOW)
             samples.append((elapsed,*sample(proc.handle)))
@@ -125,14 +127,18 @@ def run(exe, args):
         code=w.DWORD(); check(k.GetExitCodeProcess(proc.handle,c.byref(code)))
         if code.value: raise RuntimeError(f"Demo exit {code.value}")
         gpu=None
+        gpu_count=None
         if gpu_job:
             try:
                 output,_=gpu_job.communicate(timeout=5)
-                if output.strip(): gpu=float(output.strip())
-            except (subprocess.TimeoutExpired, ValueError):
+                if output.strip():
+                    counters=json.loads(output)
+                    gpu=float(counters["sum"])
+                    gpu_count=int(counters["count"])
+            except (subprocess.TimeoutExpired, ValueError, KeyError):
                 gpu_job.kill()
                 gpu_job.wait()
-        return {"ready_seconds":ready,"gpu_engine_sum_percent":gpu,"posted_input_count":input_count,"samples":samples}
+        return {"ready_seconds":ready,"gpu_engine_sum_percent":gpu,"gpu_counter_instances":gpu_count,"posted_input_count":input_count,"samples":samples}
     finally:
         if gpu_job and gpu_job.poll() is None:
             gpu_job.kill()

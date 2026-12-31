@@ -47,6 +47,7 @@ def main():
                         "cpu_one_core_percent": round(100 * (last[1] - first[1]) / (last[0] - first[0]), 2),
                         "working_set_mib": round(statistics.median(s[2] for s in stable), 1),
                         "gpu_engine_sum_percent": data["gpu_engine_sum_percent"],
+                        "gpu_counter_instances": data["gpu_counter_instances"],
                         "posted_input_count": data["posted_input_count"]})
                     args.output.write_text(json.dumps(rows, indent=2), encoding="utf-8")
     print(args.output)
