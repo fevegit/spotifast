@@ -24,17 +24,17 @@ def main():
                                    ("navigation", "home"), ("scroll", "home"), ("playback", "home")):
                 for label, exe in (("baseline", args.baseline), ("candidate", args.candidate)):
                     env = os.environ.copy()
+                    env["SPOTIFAST_BENCH_TIMED"] = "1"
                     if args.gpu:
                         env["SPOTIFAST_BENCH_GPU"] = "1"
                     if scenario == "minimized":
                         env["SPOTIFAST_BENCH_MINIMIZE"] = "1"
                     if scenario in ("navigation", "scroll"):
                         env["SPOTIFAST_BENCH_INPUT"] = scenario
-                    shot = str(Path(temp) / f"{label}-{scenario}-{repeat}.png")
                     result = subprocess.run([sys.executable, str(ROOT / "isolated-demo.py"),
                         str(exe.resolve(strict=True)), "--demo", "--demo-language", "es",
-                        "--demo-page", page, *(["--demo-show", "soloist-playing"] if scenario == "playback" else []), "--demo-size", "1508x821", "--demo-shot-delay",
-                        "9000", "--demo-shot", shot], capture_output=True, text=True,
+                        "--demo-page", page, *(["--demo-show", "soloist-playing"] if scenario == "playback" else []),
+                        "--demo-size", "1508x821"], capture_output=True, text=True,
                         check=True, timeout=50, env=env)
                     data = json.loads(result.stdout)
                     samples = data["samples"]

@@ -85,6 +85,7 @@ def run(exe, args):
         minimized=False
         restored=False
         gpu_job=None
+        timed_exit=False
         next_input=3
         input_count=0
         while k.WaitForSingleObject(proc.handle,250)==258:
@@ -116,6 +117,11 @@ def run(exe, args):
                 gpu_job=subprocess.Popen(["powershell","-NoProfile","-NonInteractive","-Command",query],
                     stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,creationflags=subprocess.CREATE_NO_WINDOW)
             samples.append((elapsed,*sample(proc.handle)))
+            if os.getenv("SPOTIFAST_BENCH_TIMED") and elapsed >= 9:
+                k.TerminateProcess(proc.handle,0)
+                k.WaitForSingleObject(proc.handle,5000)
+                timed_exit=True
+                break
         code=w.DWORD(); check(k.GetExitCodeProcess(proc.handle,c.byref(code)))
         if code.value: raise RuntimeError(f"Demo exit {code.value}")
         gpu=None
