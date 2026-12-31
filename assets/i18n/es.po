@@ -4463,3 +4463,12 @@ msgstr "Filtros"
 
 msgid "Based on {name}"
 msgstr "Basado en {name}"
+
+msgid "Credits"
+msgstr "Créditos"
+
+msgid "Show all"
+msgstr "Mostrar todo"
+
+msgid "Recents"
+msgstr "Recientes"

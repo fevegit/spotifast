@@ -307,10 +307,10 @@ where
     }
 }
 
-fn page_tint(app: &mut App) -> Option<Color32> {
+fn page_tint(app: &mut App, ctx: &Context) -> Option<Color32> {
     let page = app.page().clone();
     if page == Page::Home {
-        return home::tint(app);
+        return home::tint(app, ctx);
     }
     let image = match &page {
         Page::Playlist(id) => app
@@ -361,7 +361,7 @@ fn page_tint(app: &mut App) -> Option<Color32> {
 
 fn central(app: &mut App, ui: &mut egui::Ui) {
     let palette = app.palette;
-    let tint = page_tint(app);
+    let tint = page_tint(app, ui.ctx());
     egui::CentralPanel::default()
         .frame(
             Frame::new()

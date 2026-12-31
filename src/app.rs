@@ -682,6 +682,7 @@ pub struct App {
     last_settings_save: Instant,
     pub backend: Backend,
     media_controls: Option<MediaControls>,
+    last_media_state: Option<MediaState>,
     /// The desktop's light or dark preference, for "Follow system".
     #[cfg(target_os = "linux")]
     pub(crate) system_appearance: Option<crate::appearance::SystemAppearance>,
@@ -1670,6 +1671,7 @@ impl App {
             last_settings_save: Instant::now(),
             backend,
             media_controls,
+            last_media_state: None,
             #[cfg(target_os = "linux")]
             system_appearance,
             media_art: None,
@@ -7024,55 +7026,58 @@ impl App {
     }
 
     fn sync_media_controls(&mut self, ctx: &egui::Context) {
-        let art_file = self
-            .now_playing()
-            .and_then(|now| now.art_url)
-            .and_then(|url| self.media_art_file(ctx, &url));
-        let state = match self.now_playing() {
-            Some(now) => MediaState {
-                // Still loading reads as paused: Play resumes it.
-                playback: if now.playing {
-                    MediaPlayback::Playing
-                } else {
-                    MediaPlayback::Paused
+        if self.media_controls.is_some() {
+            let art_file = self
+                .now_playing()
+                .and_then(|now| now.art_url)
+                .and_then(|url| self.media_art_file(ctx, &url));
+            let state = match self.now_playing() {
+                Some(now) => MediaState {
+                    // Still loading reads as paused: Play resumes it.
+                    playback: if now.playing {
+                        MediaPlayback::Playing
+                    } else {
+                        MediaPlayback::Paused
+                    },
+                    track: Some(MediaTrack {
+                        id: now.uri.clone(),
+                        title: now.title.clone(),
+                        artists: now
+                            .artists
+                            .iter()
+                            .map(|artist| artist.name.clone())
+                            .collect(),
+                        album: now.album_name.clone(),
+                        duration: Some(Duration::from_millis(u64::from(now.duration_ms))),
+                        art_file,
+                        art_url: now
+                            .art_url
+                            .clone()
+                            .filter(|url| !url.starts_with(crate::local_tags::ART_SCHEME)),
+                        url: Some(now.uri.clone()),
+                        ..MediaTrack::default()
+                    }),
+                    position: Duration::from_millis(u64::from(now.position_ms)),
+                    volume: Some(f64::from(now.volume_percent) / 100.0),
+                    shuffle: Some(now.shuffle),
+                    repeat: Some(match now.repeat {
+                        RepeatMode::Off => MediaRepeat::Off,
+                        RepeatMode::Track => MediaRepeat::Track,
+                        RepeatMode::Context => MediaRepeat::Playlist,
+                    }),
+                    ..MediaState::default()
                 },
-                track: Some(MediaTrack {
-                    id: now.uri.clone(),
-                    title: now.title.clone(),
-                    artists: now
-                        .artists
-                        .iter()
-                        .map(|artist| artist.name.clone())
-                        .collect(),
-                    album: now.album_name.clone(),
-                    duration: Some(Duration::from_millis(u64::from(now.duration_ms))),
-                    art_file,
-                    art_url: now
-                        .art_url
-                        .clone()
-                        .filter(|url| !url.starts_with(crate::local_tags::ART_SCHEME)),
-                    url: Some(now.uri.clone()),
-                    ..MediaTrack::default()
-                }),
-                position: Duration::from_millis(u64::from(now.position_ms)),
-                volume: Some(f64::from(now.volume_percent) / 100.0),
-                shuffle: Some(now.shuffle),
-                repeat: Some(match now.repeat {
-                    RepeatMode::Off => MediaRepeat::Off,
-                    RepeatMode::Track => MediaRepeat::Track,
-                    RepeatMode::Context => MediaRepeat::Playlist,
-                }),
-                ..MediaState::default()
-            },
-            None => MediaState {
-                volume: Some(1.0),
-                shuffle: Some(false),
-                repeat: Some(MediaRepeat::Off),
-                ..MediaState::default()
-            },
-        };
-        if let Some(controls) = &mut self.media_controls {
-            controls.update(state);
+                None => MediaState {
+                    volume: Some(1.0),
+                    shuffle: Some(false),
+                    repeat: Some(MediaRepeat::Off),
+                    ..MediaState::default()
+                },
+            };
+            if self.last_media_state.as_ref() != Some(&state) {
+                self.media_controls.as_mut().unwrap().update(state.clone());
+                self.last_media_state = Some(state);
+            }
         }
         let playing = self.now_playing().is_some_and(|now| now.playing);
         if let Some(tray) = &mut self.tray

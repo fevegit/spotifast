@@ -11,7 +11,7 @@ use crate::model::{
 use crate::settings::{LIKED_SONGS_KEY, LibraryShelf as Filter, LibrarySort};
 use crate::theme::{self, Icon};
 
-const DEFAULT_ROW_HEIGHT: f32 = 60.0;
+const DEFAULT_ROW_HEIGHT: f32 = 50.0;
 const COMPACT_ROW_HEIGHT: f32 = 32.0;
 
 struct Entry {
@@ -406,10 +406,15 @@ fn sort_menu(app: &mut App, ui: &mut egui::Ui, shelf: Filter, selected: LibraryS
         .find(|(sort, _)| *sort == selected)
         .expect("sort label")
         .1;
+    let compact_label = if selected == LibrarySort::RecentlyPlayed {
+        gettext(locale, "Recents")
+    } else {
+        label.clone()
+    };
     let response = ui.add(
         egui::Button::image_and_text(
             Icon::ListEnd.image(app.palette.secondary, 16.0),
-            egui::RichText::new(label.as_ref())
+            egui::RichText::new(compact_label.as_ref())
                 .font(theme::medium(12.0))
                 .color(app.palette.secondary),
         )
@@ -1561,7 +1566,7 @@ fn contents(app: &mut App, ui: &mut egui::Ui, grid_art: Option<Rect>) {
                     } else {
                         let cover_rect = Rect::from_center_size(
                             pos2(
-                                rect.left() + LIBRARY_ITEM_PADDING + indent + 22.0,
+                                rect.left() + LIBRARY_ITEM_PADDING + indent + ROW_ART / 2.0,
                                 rect.center().y,
                             ),
                             Vec2::splat(ROW_ART),
@@ -1574,7 +1579,7 @@ fn contents(app: &mut App, ui: &mut egui::Ui, grid_art: Option<Rect>) {
                                 &palette,
                                 entry.image.as_deref(),
                                 cover_rect,
-                                if entry.round { 22.0 } else { 6.0 },
+                                if entry.round { ROW_ART / 2.0 } else { 4.0 },
                                 if entry.round { Icon::User } else { Icon::Music },
                                 Some(app.backend.art()),
                             );
@@ -1678,7 +1683,7 @@ fn contents(app: &mut App, ui: &mut egui::Ui, grid_art: Option<Rect>) {
 const EXPANDED_ART_GAP: f32 = 10.0;
 const LIBRARY_ITEM_PADDING: f32 = 8.0;
 /// The cover of a list row.
-const ROW_ART: f32 = 44.0;
+const ROW_ART: f32 = 36.0;
 const GRID_MIN_CARD_WIDTH: f32 = 108.0;
 const GRID_MAX_COLUMNS: usize = 4;
 const GRID_TEXT_HEIGHT: f32 = 44.0;

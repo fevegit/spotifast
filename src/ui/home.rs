@@ -13,8 +13,9 @@ use crate::theme::{self, Icon};
 use super::widgets::{self, TrackRow};
 
 /// The Home wash follows the first quick-access cover.
-pub(super) fn tint(app: &mut App) -> Option<egui::Color32> {
-    let tile = quick_access_tiles(app).into_iter().next()?;
+pub(super) fn tint(app: &mut App, ctx: &egui::Context) -> Option<egui::Color32> {
+    let tiles = frame_tiles(app, ctx);
+    let tile = tiles.first()?;
     if tile.liked {
         return Some(egui::Color32::from_rgb(0x50, 0x38, 0xc8));
     }
@@ -82,6 +83,20 @@ struct Tile {
 const TILE_HEIGHT: f32 = 49.0;
 /// How many quick-access tiles Home shows, as Spotify does.
 const TILES: usize = 8;
+
+// Home uses the same tiles for its wash and its controls in a single frame.
+fn frame_tiles(app: &App, ctx: &egui::Context) -> Arc<Vec<Tile>> {
+    let key = egui::Id::unique("home-tiles-for-frame");
+    let frame = ctx.cumulative_frame_nr();
+    if let Some((at, tiles)) = ctx.data(|d| d.get_temp::<(u64, Arc<Vec<Tile>>)>(key))
+        && at == frame
+    {
+        return tiles;
+    }
+    let tiles = Arc::new(quick_access_tiles(app));
+    ctx.data_mut(|d| d.insert_temp(key, (frame, Arc::clone(&tiles))));
+    tiles
+}
 
 /// What was played most recently, as Spotify's Home shows it: the playlists,
 /// albums, artists and podcasts songs were played from, Liked Songs, and
@@ -197,7 +212,7 @@ fn quick_access_tiles(app: &App) -> Vec<Tile> {
 
 fn quick_access(app: &mut App, ui: &mut egui::Ui) {
     let palette = app.palette;
-    let tiles = quick_access_tiles(app);
+    let tiles = frame_tiles(app, ui.ctx());
     let available = ui.available_width();
     let columns = ((available / 160.0).floor() as usize).clamp(1, 4);
     let gap = 8.0;

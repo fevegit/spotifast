@@ -77,7 +77,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 );
                 ui.add_space(12.0);
                 ui.horizontal(|ui| {
-                    theme::text(ui, &now.title, theme::bold(20.0), palette.text);
+                    theme::text(ui, &now.title, theme::bold(16.0), palette.text);
                     if !now.is_episode {
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             let saved = app.is_saved(&now.uri).unwrap_or(false);
@@ -126,15 +126,18 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                         .known_artist(id)
                         .and_then(|a| crate::api::models::pick_image(&a.images, app.art_px(side)))
                         .map(str::to_owned);
-                    let profile = app.artist_profiles.get(&uri).cloned().unwrap_or_default();
+                    let following = app.is_saved(&uri).unwrap_or(false);
+                    let profile = app.artist_profiles.get(&uri);
                     ui.add_space(16.0);
                     Frame::new()
                         .fill(palette.surface)
                         .corner_radius(8)
                         .show(ui, |ui| {
                             ui.set_width(side);
-                            let (image_rect, _) = ui
-                                .allocate_exact_size(egui::vec2(side, 112.0), egui::Sense::hover());
+                            let (image_rect, _) = ui.allocate_exact_size(
+                                egui::vec2(side, side * 0.67),
+                                egui::Sense::hover(),
+                            );
                             widgets::paint_cover(
                                 ui,
                                 &palette,
@@ -170,7 +173,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                                             theme::bold(15.0),
                                             palette.text,
                                         );
-                                        if profile.verified == Some(true) {
+                                        if profile.and_then(|p| p.verified) == Some(true) {
                                             theme::icon(ui, Icon::BadgeCheck, 14.0, palette.accent);
                                         }
                                     });
@@ -190,7 +193,6 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                                                 palette.secondary,
                                             );
                                         }
-                                        let following = app.is_saved(&uri).unwrap_or(false);
                                         if theme::pill_button(
                                             ui,
                                             &palette,
@@ -206,7 +208,8 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                                             app.actions.push(Action::ToggleSaved(uri.clone()));
                                         }
                                     });
-                                    if let Some(bio) = profile.biography {
+                                    if let Some(bio) = profile.and_then(|p| p.biography.as_deref())
+                                    {
                                         let mut preview: String = bio.chars().take(220).collect();
                                         if preview.len() < bio.len() {
                                             preview.push('…');
@@ -220,6 +223,50 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                                     }
                                 });
                             });
+                        });
+                }
+                if !now.is_episode && !now.artists.is_empty() {
+                    ui.add_space(16.0);
+                    Frame::new()
+                        .fill(palette.surface)
+                        .corner_radius(8)
+                        .inner_margin(Margin::same(12))
+                        .show(ui, |ui| {
+                            ui.set_width((side - 24.0).max(0.0));
+                            theme::text(
+                                ui,
+                                crate::i18n::gettext(app.locale, "Credits"),
+                                theme::bold(15.0),
+                                palette.text,
+                            );
+                            ui.add_space(4.0);
+                            theme::text(
+                                ui,
+                                crate::i18n::gettext(app.locale, "Artists"),
+                                theme::medium(13.0),
+                                palette.secondary,
+                            );
+                            for artist in &now.artists {
+                                if let Some(id) = &artist.id {
+                                    if theme::link(
+                                        ui,
+                                        &artist.name,
+                                        theme::medium(13.0),
+                                        palette.text,
+                                    )
+                                    .clicked()
+                                    {
+                                        app.actions.push(Action::Open(Page::Artist(id.clone())));
+                                    }
+                                } else {
+                                    theme::text(
+                                        ui,
+                                        &artist.name,
+                                        theme::regular(13.0),
+                                        palette.text,
+                                    );
+                                }
+                            }
                         });
                 }
             });
