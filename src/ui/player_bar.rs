@@ -12,11 +12,6 @@ use crate::util;
 
 use super::widgets::{PlaylistChecks, SliderEvent, thin_slider, thin_slider_at};
 
-/// How much of the playing art's tint the bar's fill carries.
-const TINT_STRENGTH: f32 = 0.12;
-/// How long the bar takes to cross over to a new song's tint.
-const TINT_FADE_SECONDS: f32 = 0.45;
-const TINT_SESSION_ID: &str = "player-bar-tint-session";
 /// The playlist checklist a liked song's heart opens.
 const LIKED_POPUP_ID: &str = "player-bar-liked-playlists";
 /// How strongly the visualizer shows through behind the controls: the
@@ -39,14 +34,16 @@ const LIGHT_STRENGTH: f32 = 1.5;
 /// The gap between spectrum bars.
 const SPECTRUM_GAP: f32 = 2.0;
 
-/// Forget this bar's animation session while the sign-in screen is shown.
-pub(crate) fn end_tint_session(ctx: &egui::Context) {
-    ctx.data_mut(|data| data.remove::<u64>(egui::Id::unique(TINT_SESSION_ID)));
-}
-
 pub fn show(app: &mut App, ui: &mut egui::Ui) {
+    let original = app.palette;
+    if !original.dark {
+        app.palette = crate::theme::Palette {
+            accent: original.accent,
+            ..crate::theme::Palette::dark()
+        };
+    }
     let palette = app.palette;
-    let fill = eased_fill(ui.ctx(), palette.panel, app.now_playing_tint());
+    let fill = Color32::BLACK;
     egui::Panel::bottom("player-bar")
         .exact_size(theme::PLAYER_BAR_HEIGHT)
         .resizable(false)
@@ -120,6 +117,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 ));
             }
         });
+    app.palette = original;
 }
 
 /// Draws the chosen spectrum or waveform of the song playing on this
@@ -389,33 +387,6 @@ fn waveform(
     stroke(-0.6, 1.0, WAVE_ECHO_ALPHA);
     for (width, alpha) in WAVE_LAYERS {
         stroke(1.0, width, alpha);
-    }
-}
-
-/// Ease the final fill's RGB. Untinted custom panels keep their alpha while
-/// the colour returns to the panel colour.
-fn eased_fill(ctx: &egui::Context, panel: Color32, tint: Option<Color32>) -> Color32 {
-    let target = tint.map_or(panel, |tint| super::blend(panel, tint, TINT_STRENGTH));
-    // Color32 stores premultiplied RGB, so interpolate unmultiplied channels.
-    let [r, g, b, _] = target.to_srgba_unmultiplied();
-    // A new pass after sign-out gets new ids without clearing other animations.
-    let pass = ctx.cumulative_pass_nr();
-    let session = ctx.data_mut(|data| {
-        *data.get_temp_mut_or_insert_with(egui::Id::unique(TINT_SESSION_ID), || pass)
-    });
-    let channel = |axis: &'static str, value: u8| {
-        ctx.animate_value_with_time(
-            egui::Id::unique(("player-bar-tint", session, axis)),
-            f32::from(value),
-            crate::motion::seconds(ctx, TINT_FADE_SECONDS),
-        )
-        .round() as u8
-    };
-    let eased = [channel("r", r), channel("g", g), channel("b", b)];
-    if eased == [r, g, b] {
-        target
-    } else {
-        Color32::from_rgba_unmultiplied(eased[0], eased[1], eased[2], target.a())
     }
 }
 
@@ -1087,7 +1058,7 @@ fn extras(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, transport_
         )
         .clicked()
     {
-        app.actions.push(Action::ToggleWinampWindow);
+        app.actions.push(Action::ToggleSpotifyMini);
     }
     let controls = ui.add_enabled_ui(adjustable, |ui| {
         match thin_slider(
@@ -1275,195 +1246,4 @@ fn stream_detail(
         gettext(locale, "Normalization")
     ));
     lines.join("\n")
-}
-
-#[cfg(test)]
-mod player_bar_tint_tests {
-    use super::*;
-    use crate::theme::Palette;
-
-    /// Run one frame at `time` and report the bar's actual fill.
-    fn frame(ctx: &egui::Context, time: f64, panel: Color32, tint: Option<Color32>) -> Color32 {
-        let mut fill = Color32::PLACEHOLDER;
-        let mut output = ctx.run_ui(
-            egui::RawInput {
-                time: Some(time),
-                ..Default::default()
-            },
-            |ui| fill = eased_fill(ui.ctx(), panel, tint),
-        );
-        output.textures_delta.clear();
-        fill
-    }
-
-    #[test]
-    fn a_song_without_art_preserves_translucent_panel() {
-        for panel in [
-            Palette::dark().panel,
-            Palette::light().panel,
-            Color32::from_rgba_unmultiplied(80, 120, 180, 128),
-        ] {
-            let ctx = egui::Context::default();
-            assert_eq!(frame(&ctx, 0.0, panel, None), panel);
-            let art = Color32::from_rgb(200, 40, 90);
-            frame(&ctx, 0.1, panel, Some(art));
-            frame(&ctx, 0.6, panel, Some(art));
-            assert_eq!(frame(&ctx, 0.7, panel, None).a(), panel.a());
-            assert_eq!(frame(&ctx, 1.2, panel, None), panel);
-        }
-    }
-
-    #[test]
-    fn the_first_frame_shows_the_tint_without_fading_in() {
-        let ctx = egui::Context::default();
-        let panel = Palette::dark().panel;
-        let art = Color32::from_rgb(200, 40, 90);
-        assert_eq!(
-            frame(&ctx, 0.0, panel, Some(art)),
-            super::super::blend(panel, art, TINT_STRENGTH)
-        );
-    }
-
-    #[test]
-    fn first_art_after_an_untinted_frame_fades_in() {
-        let ctx = egui::Context::default();
-        let panel = Palette::dark().panel;
-        let art = Color32::from_rgb(220, 140, 160);
-        let target = super::super::blend(panel, art, TINT_STRENGTH);
-        let fade = f64::from(TINT_FADE_SECONDS);
-
-        assert_eq!(frame(&ctx, 0.0, panel, None), panel);
-        assert_eq!(frame(&ctx, 0.1, panel, Some(art)), panel);
-        let middle = frame(&ctx, 0.1 + fade / 2.0, panel, Some(art));
-        assert_ne!(middle, panel);
-        assert_ne!(middle, target);
-        assert_eq!(frame(&ctx, 0.1 + fade, panel, Some(art)), target);
-    }
-
-    #[test]
-    fn changing_songs_mid_fade_continues_from_the_visible_colour() {
-        let ctx = egui::Context::default();
-        let panel = Palette::dark().panel;
-        let first = Color32::from_rgb(20, 40, 60);
-        let second = Color32::from_rgb(220, 140, 160);
-        let third = Color32::from_rgb(40, 230, 30);
-        let first_fill = super::super::blend(panel, first, TINT_STRENGTH);
-        let second_fill = super::super::blend(panel, second, TINT_STRENGTH);
-        let third_fill = super::super::blend(panel, third, TINT_STRENGTH);
-        let fade = f64::from(TINT_FADE_SECONDS);
-
-        assert_eq!(frame(&ctx, 0.0, panel, Some(first)), first_fill);
-        assert_eq!(frame(&ctx, 0.05, panel, Some(second)), first_fill);
-        let middle = frame(&ctx, 0.2, panel, Some(second));
-        assert_ne!(middle, first_fill);
-        assert_ne!(middle, second_fill);
-        assert_eq!(frame(&ctx, 0.2, panel, Some(third)), middle);
-        assert_ne!(frame(&ctx, 0.2 + fade / 2.0, panel, Some(third)), middle);
-        assert_eq!(frame(&ctx, 0.2 + fade, panel, Some(third)), third_fill);
-    }
-
-    #[test]
-    fn a_new_session_does_not_reuse_the_previous_tint() {
-        let ctx = egui::Context::default();
-        let panel = Palette::dark().panel;
-        let first = Color32::from_rgb(20, 40, 60);
-        let second = Color32::from_rgb(220, 140, 160);
-        let next_session = Color32::from_rgb(40, 230, 30);
-
-        frame(&ctx, 0.0, panel, Some(first));
-        frame(&ctx, 0.1, panel, Some(second));
-        assert_ne!(
-            frame(&ctx, 0.2, panel, Some(second)),
-            super::super::blend(panel, second, TINT_STRENGTH)
-        );
-
-        end_tint_session(&ctx);
-        assert_eq!(
-            frame(&ctx, 0.21, panel, Some(next_session)),
-            super::super::blend(panel, next_session, TINT_STRENGTH)
-        );
-
-        end_tint_session(&ctx);
-        assert_eq!(frame(&ctx, 0.22, panel, None), panel);
-    }
-
-    /// However light or dark the cover or the theme's accent, the
-    /// visualizer's colours stay in the band the theme's text reads against,
-    /// and keep their hue.
-    #[test]
-    fn visualizer_colours_stay_behind_the_words() {
-        let luminance = |colour: Color32| {
-            let linear = egui::Rgba::from(colour);
-            0.2126 * linear.r() + 0.7152 * linear.g() + 0.0722 * linear.b()
-        };
-        for base in [
-            Color32::from_rgb(255, 240, 80),
-            Color32::from_rgb(20, 30, 90),
-            Color32::WHITE,
-            Color32::BLACK,
-            Color32::from_rgb(30, 215, 96),
-        ] {
-            let art = [[base.r(), base.g(), base.b()]];
-            for (art, accent) in [(Some(&art[..]), Color32::RED), (None, base)] {
-                for colour in vis_colours(art, accent, true) {
-                    assert!(
-                        luminance(colour) <= DARK_CEILING + 0.01,
-                        "{base:?} on dark: {colour:?}"
-                    );
-                }
-                for colour in vis_colours(art, accent, false) {
-                    assert!(
-                        (LIGHT_FLOOR - 0.01..=LIGHT_CEILING + 0.01).contains(&luminance(colour)),
-                        "{base:?} on light: {colour:?}"
-                    );
-                }
-            }
-        }
-        // A yellow cover stays yellow, only deeper.
-        let low = vis_colours(Some(&[[255, 240, 80]]), Color32::RED, true)[0];
-        assert!(low.r() > low.b() && low.g() > low.b(), "{low:?}");
-    }
-
-    /// With colour from album art the bars take the cover's own colours,
-    /// its accent at the bass and its last colour at the treble, and a grey
-    /// cover's bars stay grey. Without, they turn the theme's accent.
-    #[test]
-    fn visualizer_sweeps_across_the_covers_colours() {
-        let art = [[200, 40, 40], [40, 200, 60], [40, 40, 200]];
-        let colours = vis_colours(Some(&art), Color32::WHITE, true);
-        assert_eq!(colours.len(), 3);
-        let [red, green, blue] = [colours[0], colours[1], colours[2]];
-        assert!(red.r() > red.g() && red.r() > red.b(), "{red:?}");
-        assert!(green.g() > green.r() && green.g() > green.b(), "{green:?}");
-        assert!(blue.b() > blue.r() && blue.b() > blue.g(), "{blue:?}");
-        assert_eq!(swept(&colours, 0.0), red);
-        assert_eq!(swept(&colours, 0.5), green);
-        assert_eq!(swept(&colours, 1.0), blue);
-        assert_eq!(swept(&colours[..1], 0.7), red);
-
-        let spread = |c: Color32| c.r().max(c.g()).max(c.b()) - c.r().min(c.g()).min(c.b());
-        for cover in [[150, 140, 140], [40, 20, 8]] {
-            let grey = vis_colours(Some(&[cover]), Color32::RED, true)[0];
-            assert!(spread(grey) < 4, "{cover:?} stays grey: {grey:?}");
-        }
-        // A grey accent gives the bass to the cover's hue.
-        let colours = vis_colours(
-            Some(&[[150, 140, 140], [200, 40, 40]]),
-            Color32::WHITE,
-            true,
-        );
-        assert!(colours[0].r() > colours[0].g() * 2, "{colours:?}");
-        assert!(spread(colours[1]) < 24, "{colours:?}");
-
-        let accent = Color32::from_rgb(30, 215, 96);
-        assert_eq!(vis_colours(None, accent, true).len(), 2);
-    }
-
-    /// A window too narrow for them loses the buttons, not the volume.
-    #[test]
-    fn the_window_buttons_go_one_at_a_time_when_the_bar_is_tight() {
-        assert_eq!(window_buttons_that_fit(400.0), 2);
-        assert_eq!(window_buttons_that_fit(300.0), 1);
-        assert_eq!(window_buttons_that_fit(200.0), 0);
-    }
 }

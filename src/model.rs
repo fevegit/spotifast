@@ -1632,6 +1632,8 @@ pub enum Action {
     ClearPlayHistory,
     /// Open or close the Winamp window.
     ToggleWinampWindow,
+    /// Open or close the compact Spotify-style player.
+    ToggleSpotifyMini,
     /// The pointer or a key on a view of a Windows Media Player skin.
     WmpInput {
         view: u32,

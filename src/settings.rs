@@ -396,6 +396,7 @@ pub struct Settings {
     pub zoom: f32,
     /// The Winamp window is open.
     pub winamp_window: bool,
+    pub spotify_mini: bool,
     /// Windows and X11: keep a taskbar button while the Winamp window is visible.
     pub winamp_show_taskbar: bool,
     /// Windows and Linux: draw Spotifast's own title bar and window buttons
@@ -558,6 +559,7 @@ impl Default for Settings {
             library_by_you: false,
             zoom: 1.0,
             winamp_window: false,
+            spotify_mini: false,
             winamp_show_taskbar: true,
             custom_titlebar: false,
             // New installs open the mini player in our own wide skin; a file

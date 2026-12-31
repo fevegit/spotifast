@@ -781,12 +781,20 @@ struct MiniWindow {
 impl MiniWindow {
     fn wanted(app: &app::App) -> Option<Self> {
         app.settings.winamp_window.then(|| Self {
-            size: spotifast::ui::winamp::initial_size(&app.settings, &app.winamp.skin),
+            size: if app.settings.spotify_mini {
+                egui::vec2(360.0, 132.0)
+            } else {
+                spotifast::ui::winamp::initial_size(&app.settings, &app.winamp.skin)
+            },
             geometry: Geometry {
-                position: app.winamp.geometry.position,
+                position: if app.settings.spotify_mini {
+                    None
+                } else {
+                    app.winamp.geometry.position
+                },
                 ..Geometry::default()
             },
-            on_top: app.settings.winamp_on_top,
+            on_top: app.settings.spotify_mini || app.settings.winamp_on_top,
             taskbar: app.settings.winamp_show_taskbar,
             storage_path: app.dirs.cache.join("winamp.ron"),
         })

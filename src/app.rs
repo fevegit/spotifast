@@ -15793,6 +15793,7 @@ impl App {
                 | Action::Forward
                 | Action::SignOut
                 | Action::ToggleWinampWindow
+                | Action::ToggleSpotifyMini
                 | Action::ToggleFriendsPanel
         ) {
             // ToggleQueuePanel is deliberately absent: in lyrics fullscreen
@@ -17235,7 +17236,13 @@ impl App {
                     runtime.input(view, input, modifiers, std::time::Instant::now());
                 }
             }
+            Action::ToggleSpotifyMini => {
+                self.keep_skin = true;
+                self.apply(Action::ToggleWinampWindow, ctx);
+                self.settings.spotify_mini = self.settings.winamp_window;
+            }
             Action::ToggleWinampWindow => {
+                self.settings.spotify_mini = false;
                 // One window at a time: this one closes and the loop in
                 // `main` opens the other kind where each was last.
                 let keep_skin = std::mem::take(&mut self.keep_skin);
@@ -17926,7 +17933,11 @@ impl App {
             return;
         }
         if self.settings.winamp_window {
-            self.winamp.geometry.remember(ctx);
+            if !self.settings.spotify_mini {
+                if !self.settings.spotify_mini {
+                    self.winamp.geometry.remember(ctx);
+                }
+            }
         } else if self.lyrics_fullscreen.is_none() && self.lyrics_fullscreen_restoring.is_none() {
             self.window_geometry.remember(ctx);
         }
@@ -18436,7 +18447,9 @@ impl App {
             self.lyrics_after_switch = false;
             self.actions.push(Action::SetLyricsFullscreen(true));
         }
-        if self.settings.winamp_window {
+        if self.settings.winamp_window && self.settings.spotify_mini {
+            crate::ui::spotify_mini::show(self, ui);
+        } else if self.settings.winamp_window {
             crate::ui::winamp::show(self, ui);
         } else {
             crate::ui::show(self, ui);
