@@ -1368,7 +1368,10 @@ pub(crate) mod tests {
         for (x, y) in [(42, 10), (47, 42), (42, 4)] {
             let expected = &icon[(y * 84 + x) * 4..(y * 84 + x) * 4 + 4];
             let got = uploaded.pixels()[y * 84 + x].to_srgba_unmultiplied();
-            assert_eq!(&got[..], expected, "pixel {x},{y}");
+            let expected =
+                Color32::from_rgba_unmultiplied(expected[0], expected[1], expected[2], expected[3])
+                    .to_srgba_unmultiplied();
+            assert_eq!(got, expected, "pixel {x},{y}");
         }
         output.textures_delta.clear();
     }

@@ -39,6 +39,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     if !original.dark {
         app.palette = crate::theme::Palette {
             accent: original.accent,
+            accent_hover: original.accent_hover,
             ..crate::theme::Palette::dark()
         };
     }

@@ -14,6 +14,8 @@ jobs:
     runs-on: windows-latest
     env:
       GH_TOKEN: ${{ github.token }}
+      RUST_MIN_STACK: '33554432'
+      RUST_TEST_THREADS: '2'
       CMAKE_GENERATOR: Ninja
       VCPKG_INSTALLATION_ROOT: C:\vcpkg
     steps:

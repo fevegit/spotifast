@@ -699,7 +699,7 @@ mod tests {
         assert_eq!(
             flatpak.download(),
             Some(
-                "https://github.com/crmne/spotifast/releases/download/v0.18.0/spotifast-v0.18.0-x86_64.flatpak"
+                "https://github.com/fevegit/spotifast/releases/download/v0.18.0/spotifast-v0.18.0-x86_64.flatpak"
             )
         );
         assert_eq!(
@@ -718,7 +718,7 @@ mod tests {
         assert_eq!(
             flatpak_arm.download(),
             Some(
-                "https://github.com/crmne/spotifast/releases/download/v0.18.0/spotifast-v0.18.0-aarch64.flatpak"
+                "https://github.com/fevegit/spotifast/releases/download/v0.18.0/spotifast-v0.18.0-aarch64.flatpak"
             )
         );
         assert_eq!(
