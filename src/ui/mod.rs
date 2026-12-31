@@ -98,6 +98,13 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         );
     }
     player_bar::show(app, ui);
+    if app.lyrics_fullscreen.is_none() {
+        egui::Panel::top("global-topbar")
+            .exact_size(theme::top_bar_height() + theme::titlebar_inset(ui.ctx()))
+            .show_separator_line(false)
+            .frame(Frame::new().fill(app.palette.window))
+            .show(ui, |ui| topbar::show(app, ui));
+    }
     if app.lyrics_fullscreen.is_some() {
         lyrics::fullscreen(app, ui);
     } else {
@@ -387,7 +394,7 @@ fn central(app: &mut App, ui: &mut egui::Ui) {
             // colour, which shows as a pale band over a cover's tint; the
             // page casts a shadow under the header instead.
             ui.spacing_mut().scroll.fade.strength = 0.0;
-            topbar::show(app, ui);
+
             // One banner at a time: a song that will not play matters more
             // than a slow app, which waits its turn.
             if app.dialog.is_none() && page != Page::Settings {
