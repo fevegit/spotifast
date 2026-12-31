@@ -193,7 +193,7 @@ fn quick_access(app: &mut App, ui: &mut egui::Ui) {
     let palette = app.palette;
     let tiles = quick_access_tiles(app);
     let available = ui.available_width();
-    let columns = ((available / 300.0).floor() as usize).clamp(2, 4);
+    let columns = ((available / 220.0).floor() as usize).clamp(2, 4);
     let gap = 8.0;
     let tile_width = (available - gap * (columns as f32 - 1.0)) / columns as f32;
     let rows = tiles.len().div_ceil(columns);

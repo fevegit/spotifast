@@ -81,7 +81,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 ui.add_space(18.0);
                 theme::text(
                     ui,
-                    crate::i18n::gettext(app.locale, "About the artist"),
+                    crate::i18n::gettext(app.locale, "About"),
                     theme::bold(16.0),
                     palette.text,
                 );
