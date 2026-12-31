@@ -260,7 +260,15 @@ pub fn tray_template_rgba(size: usize) -> Vec<u8> {
 /// It is the polished disc of `packaging/icons` at every size: a darker rim
 /// around a lit face.
 pub fn app_icon_rgba(size: usize) -> Vec<u8> {
-    mark_rgba(size, true)
+    image::load_from_memory(include_bytes!("../assets/spotify-mark.png"))
+        .expect("bundled Spotify icon")
+        .resize_exact(
+            size as u32,
+            size as u32,
+            image::imageops::FilterType::Lanczos3,
+        )
+        .into_rgba8()
+        .into_raw()
 }
 
 /// Mixes two colours, `t` of the way from `a` to `b`.
@@ -480,35 +488,14 @@ mod tests {
         ]
     }
 
-    /// The icon wears the polished disc at every size, and the tray
-    /// template keeps its punched-out triangle.
     #[test]
-    fn the_icon_is_polished_at_every_size() {
-        // #given the icon at a dock size and at a tray size
-        let (large, small) = (app_icon_rgba(128), app_icon_rgba(32));
-
-        // #then both have a darker rim around a lighter face
-        let rim = pixel(&large, 128, 64, 6);
-        let face = pixel(&large, 128, 64, 20);
-        assert!(
-            face[1] > rim[1],
-            "face {face:?} should be lighter than rim {rim:?}"
-        );
-        assert!(pixel(&small, 32, 16, 6)[1] > pixel(&small, 32, 16, 2)[1]);
-        // #and a lit top fading to a deeper bottom
-        let low = pixel(&large, 128, 64, 108);
-        assert!(face[1] > low[1]);
-
-        // #and both carry the dark triangle, a little right of centre
-        for (icon, size) in [(&large, 128), (&small, 32)] {
-            let centre = pixel(icon, size, size / 2 + size / 16, size / 2);
-            assert!(centre[1] < 40, "triangle missing at {size}: {centre:?}");
+    fn spotify_icon_has_green_disc_and_transparent_edges() {
+        for size in [32, 128] {
+            let icon = app_icon_rgba(size);
+            assert_eq!(pixel(&icon, size, 0, 0)[3], 0);
+            let green = pixel(&icon, size, size / 2, size / 8);
+            assert!(green[1] > green[0] && green[3] > 240);
         }
-
-        // #and the corners stay clear
-        assert_eq!(pixel(&large, 128, 1, 1)[3], 0);
-
-        // #and the menu-bar template is the disc with the triangle cut out
         let template = tray_template_rgba(44);
         assert_eq!(pixel(&template, 44, 24, 22)[3], 0);
         assert_eq!(pixel(&template, 44, 8, 22), [0, 0, 0, 255]);
