@@ -13,7 +13,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     if app.show_queue_panel
         || app.show_lyrics_panel
         || app.show_friends_panel
-        || ui.available_width() < (PANEL_WIDTH + super::topbar::least_width(ui.ctx())).max(850.0)
+        || ui.available_width() < 850.0
     {
         return;
     }
