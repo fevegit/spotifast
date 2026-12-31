@@ -375,6 +375,7 @@ fn central(app: &mut App, ui: &mut egui::Ui) {
                 }),
         )
         .show(ui, |ui| {
+            ui.shrink_clip_rect(ui.max_rect());
             let rect = ui.max_rect();
             let page = app.page().clone();
             let overview = matches!(

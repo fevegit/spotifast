@@ -605,6 +605,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 }),
         );
     let response = panel.show(ui, |ui| {
+        ui.shrink_clip_rect(ui.max_rect());
         let art_rect = expanded_art.then(|| expanded_art_rect(ui));
         if let Some(rect) = art_rect.filter(|_| !floating_art) {
             reserve_expanded_art(ui, rect);

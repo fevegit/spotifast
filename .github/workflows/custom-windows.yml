@@ -26,6 +26,8 @@ jobs:
         with:
           python-version: '3.12'
       - uses: dtolnay/rust-toolchain@stable
+      - name: Preserve benchmark baseline
+        run: git worktree add --detach ../baseline HEAD
       - name: Find stable upstream and merge
         id: sync
         shell: pwsh
@@ -97,6 +99,21 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python customization/visual-check.py target/release/spotifast.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Compare release performance with the current fork
+        if: steps.sync.outputs.validate == 'true'
+        timeout-minutes: 45
+        shell: pwsh
+        env:
+          GALLIUM_DRIVER: llvmpipe
+        run: |
+          Copy-Item target/release/spotifast.exe target/release/candidate.exe
+          cargo build --manifest-path ../baseline/Cargo.toml --target-dir target --locked --release --features demo
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Move-Item target/release/spotifast.exe target/release/baseline.exe
+          Move-Item target/release/candidate.exe target/release/spotifast.exe
+          python customization/benchmark.py target/release/baseline.exe target/release/spotifast.exe performance.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python customization/performance-check.py performance.json
       - name: Push validated upstream changes
         if: steps.sync.outputs.changed == 'true'
         shell: pwsh

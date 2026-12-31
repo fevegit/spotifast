@@ -54,6 +54,7 @@ pub fn side_panel(app: &mut App, ui: &mut egui::Ui) {
                 .inner_margin(Margin::symmetric(12, 12)),
         );
     let response = panel.show(ui, |ui| {
+        ui.shrink_clip_rect(ui.max_rect());
         let window_controls = super::window_controls_reservation(
             ui.ctx(),
             app.show_queue_panel,

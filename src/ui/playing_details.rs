@@ -7,17 +7,19 @@ use crate::theme::{self, Icon};
 use super::widgets;
 
 /// Playback details occupy spare space only, leaving navigation and open panels intact.
+pub(super) const PANEL_WIDTH: f32 = 278.0;
+
 pub fn show(app: &mut App, ui: &mut egui::Ui) {
     if app.show_queue_panel
         || app.show_lyrics_panel
         || app.show_friends_panel
-        || ui.available_width() < 850.0
+        || ui.available_width() < (PANEL_WIDTH + super::topbar::least_width(ui.ctx())).max(850.0)
     {
         return;
     }
     let palette = app.palette;
     egui::Panel::right("playing-details")
-        .exact_size(278.0)
+        .exact_size(PANEL_WIDTH)
         .resizable(false)
         .show_separator_line(false)
         .frame(
@@ -33,6 +35,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 .inner_margin(Margin::same(12)),
         )
         .show(ui, |ui| {
+            ui.shrink_clip_rect(ui.max_rect());
             egui::ScrollArea::vertical().show(ui, |ui| {
                 let Some(now) = app.now_playing() else {
                     theme::text(
