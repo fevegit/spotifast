@@ -33,6 +33,7 @@ jobs:
           $tag = gh api repos/crmne/spotifast/releases/latest --jq .tag_name
           if ($LASTEXITCODE -ne 0 -or $tag -notmatch '^v\d+\.\d+\.\d+$') { throw 'Invalid stable release' }
           $previous = (Get-Content customization/upstream-version -Raw).Trim()
+          $changed = $tag -ne $previous
           $publish = $true
           if ($tag -ne $previous) {
             git config user.name 'github-actions[bot]'
@@ -61,20 +62,23 @@ jobs:
           $release = "v$version"
           gh release view $release *> $null
           if ($LASTEXITCODE -eq 0) { $publish = $false }
+          $validate = $changed -or "${{ github.event_name }}" -eq "workflow_dispatch" -or ($publish -and "${{ vars.SPOTIFAST_ALLOW_RELEASE }}" -eq "true")
+          "changed=$($changed.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+          "validate=$($validate.ToString().ToLower())" >> $env:GITHUB_OUTPUT
           "publish=$($publish.ToString().ToLower())" >> $env:GITHUB_OUTPUT
           "tag=$release" >> $env:GITHUB_OUTPUT
           exit 0
       - name: Native dependencies
-        if: steps.sync.outputs.publish == 'true'
+        if: steps.sync.outputs.validate == 'true'
         run: vcpkg install glew:x64-windows-static
       - name: Tests and optimized build
-        if: steps.sync.outputs.publish == 'true'
+        if: steps.sync.outputs.validate == 'true'
         run: |
           cargo test --locked --features demo
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo build --locked --release --features demo
       - name: Install software OpenGL for visual tests
-        if: steps.sync.outputs.publish == 'true'
+        if: steps.sync.outputs.validate == 'true'
         shell: pwsh
         run: |
           $archive = Join-Path $env:RUNNER_TEMP mesa.7z
@@ -84,18 +88,23 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Copy-Item "$env:RUNNER_TEMP\mesa\x64\*.dll" target/release
       - name: Capture and compare demo
-        if: steps.sync.outputs.publish == 'true'
+        if: steps.sync.outputs.validate == 'true'
         shell: pwsh
         env:
           GALLIUM_DRIVER: llvmpipe
         run: |
           python -m pip install pillow cryptography
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $process = Start-Process -FilePath .\target\release\spotifast.exe -ArgumentList '--demo --demo-language es --demo-page home --demo-size 1280x800 --demo-shot-delay 10000 --demo-shot actual.png' -Wait -PassThru
-          if ($process.ExitCode -ne 0 -or !(Test-Path actual.png)) { throw 'Demo capture failed' }
-          python customization/compare.py customization/home.png actual.png
+          python customization/visual-check.py target/release/spotifast.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Push validated upstream changes
+        if: steps.sync.outputs.changed == 'true'
+        shell: pwsh
+        run: |
+          git push origin HEAD:main
+          if ($LASTEXITCODE -ne 0) { throw 'Push failed' }
       - name: Package
-        if: steps.sync.outputs.publish == 'true'
+        if: steps.sync.outputs.publish == 'true' && vars.SPOTIFAST_ALLOW_RELEASE == 'true'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
@@ -104,15 +113,13 @@ jobs:
           Copy-Item target/release/spotifast.exe,LICENSE,packaging/spotifast-portable.txt "dist/$stem"
           Compress-Archive -Path "dist/$stem" -DestinationPath "dist/$stem.zip"
       - name: Sign checksums
-        if: steps.sync.outputs.publish == 'true'
+        if: steps.sync.outputs.publish == 'true' && vars.SPOTIFAST_ALLOW_RELEASE == 'true'
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         run: python customization/sign-release.py
       - name: Publish verified release
-        if: steps.sync.outputs.publish == 'true'
+        if: steps.sync.outputs.publish == 'true' && vars.SPOTIFAST_ALLOW_RELEASE == 'true'
         shell: pwsh
         run: |
-          git push origin HEAD:main
-          if ($LASTEXITCODE -ne 0) { throw 'Push failed' }
           $files = @(Get-ChildItem dist -File | ForEach-Object FullName)
           gh release create "${{ steps.sync.outputs.tag }}" @files --target (git rev-parse HEAD) --title "Spotify Windows ${{ steps.sync.outputs.tag }}" --notes "Verified Windows x64 build."

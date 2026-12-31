@@ -1,21 +1,26 @@
 # Windows customization
 
-The upstream stable tag is recorded in customization/upstream-version. The
-custom version adds 100 to the upstream patch number to distinguish its release
-from upstream tags. The scheduled workflow merges only stable releases and
-stops on conflicts or failed checks. Resolve conflicts on main and rerun it.
+The upstream stable tag is recorded in `customization/upstream-version`.
+The scheduled workflow merges stable releases and stops on conflicts or failed
+tests. Resolve conflicts on main and rerun it. Successful validation pushes
+the merge. Publishing also requires the repository variable
+`SPOTIFAST_ALLOW_RELEASE=true`, which is disabled by default.
 
 The updater uses fevegit/spotifast and the Ed25519 public key in
-assets/update-public-key.hex. The private key is stored in the repository
-Actions secret UPDATE_SIGNING_KEY. Rotate the key and ship the new public key
-through a separately trusted installation if the secret is lost. No Spotify
-credentials or user configuration belong in this repository.
+`assets/update-public-key.hex`. The private key belongs in the Actions secret
+`UPDATE_SIGNING_KEY`. Never commit credentials or personal screenshots.
 
-The screenshot gate compares the demo home against customization/home.png.
-It requires a Windows runner with a working OpenGL desktop. The benchmark
-script records process CPU time, peak working set, available GPU engine
-counters and capture completion time with a fixed delay. Run it on the same
-machine with identical display settings for both builds.
+On Windows, run `python customization/visual-check.py PATH_TO_EXE` to compare
+six demo views with the checked-in references. Use `--record` only after
+reviewing intentional changes. Captures use a separate desktop without switching
+the user's desktop. Demo artwork comes from seeded remote images and may fail
+to load without network access.
+
+Run `python customization/benchmark.py BASELINE CANDIDATE OUTPUT.json --gpu`
+for three alternating samples per scenario. Results describe synthetic demo
+activity. Posted input and minimization depend on Windows handling the messages.
+GPU counters may be unavailable and then remain null. Real audio and Connect
+require an authenticated session and separate verification.
 
 The Spotify mark is sourced from https://cdn.simpleicons.org/spotify/1ED760.
 Spotify is a trademark of Spotify AB. This personal customization is not an
