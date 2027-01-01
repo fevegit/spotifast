@@ -535,7 +535,9 @@ impl Default for Settings {
             sidebar_grid: false,
             sidebar_width: 275.0,
             lyrics_width: 360.0,
-            queue_width: 360.0,
+            // Spotify's queue side panel measures about 267 px at the
+            // standard desktop size; egui consumes a few pixels for its frame.
+            queue_width: 275.0,
             tracklist_compact: false,
             middle_click_autoscroll: false,
             search_history: Vec::new(),
@@ -1147,6 +1149,11 @@ mod tests {
         let text = serde_json::to_string(&settings).unwrap();
         let restored: Settings = serde_json::from_str(&text).unwrap();
         assert_eq!(restored.queue_width, 300.0);
+    }
+
+    #[test]
+    fn the_default_queue_panel_matches_spotifys_compact_side_panel() {
+        assert_eq!(Settings::default().queue_width, 275.0);
     }
 
     /// Older files keep the Dock icon; hiding it survives a save (#837).

@@ -767,32 +767,87 @@ fn upcoming_release(
 fn artist_hero(app: &mut App, ui: &mut egui::Ui, artist: &Artist, preview: Option<&Artist>) {
     let locale = app.locale;
     let byline = artist_byline(locale, artist, app.play_counts.get(&artist.uri).copied());
-    let images = hero_images(
-        &artist.images,
-        preview.map(|artist| artist.images.as_slice()),
-        false,
-        HeroArt::of(app),
-    );
-    hero(
-        app,
+    let width = ui.available_width();
+    // Spotify uses a wide artist image and places the artist details over its
+    // lower edge. The square profile art is cropped into that same banner.
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(width, 284.0), egui::Sense::hover());
+    // The artist banner reaches the full panel edges even though the rest of
+    // the artist page uses Spotify's inset content column.
+    let rect = rect.expand2(egui::vec2(18.0, 0.0));
+    // The image only needs enough pixels for the banner's height; requesting
+    // a full-window width would download a larger variant with no visible gain.
+    let image = pick_image(&artist.images, app.art_px(320.0));
+    let thumbnail = pick_image(&artist.images, crate::api::models::SMALL_ART_WIDTH);
+    let previous = image.and_then(|image| {
+        preview
+            .and_then(|artist| pick_image(&artist.images, app.art_px(width)))
+            .filter(|previous| *previous != image)
+    });
+    let palette = app.palette;
+    widgets::paint_cover_with_thumbnail(
         ui,
-        Hero {
-            images,
-            album_uri: None,
-            liked: false,
-            kind: gettext(locale, "Artist"),
-            title: &artist.name,
-            description: None,
-            byline,
-            byline_tooltip: None,
-            avatar: None,
-            round: true,
+        &palette,
+        widgets::CoverSources {
+            requested: image,
+            previous,
+            thumbnail,
+            ..Default::default()
+        },
+        rect,
+        0.0,
+        Icon::Music,
+        Some(app.backend.art()),
+    );
+    widgets::paint_vertical_gradient(
+        ui,
+        rect,
+        egui::Color32::from_black_alpha(0),
+        egui::Color32::from_black_alpha(190),
+    );
+
+    let verified = artist_verified(app.artist_profiles.get(&artist.uri));
+    let details = rect.shrink2(egui::vec2(18.0, 16.0));
+    ui.scope_builder(
+        egui::UiBuilder::new()
+            .max_rect(details)
+            .layout(egui::Layout::bottom_up(egui::Align::Min)),
+        |ui| {
+            ui.spacing_mut().item_spacing.y = 5.0;
+            let text = byline
+                .iter()
+                .map(|(text, _)| text.as_str())
+                .collect::<Vec<_>>()
+                .join(" • ");
+            if !text.is_empty() {
+                theme::text(ui, text, theme::regular(13.5), egui::Color32::WHITE);
+            }
+            if verified {
+                ui.horizontal(|ui| {
+                    theme::icon(
+                        ui,
+                        Icon::BadgeCheckFilled,
+                        16.0,
+                        egui::Color32::from_rgb(190, 240, 200),
+                    );
+                    theme::text(
+                        ui,
+                        gettext(locale, "Verified by Spotify"),
+                        theme::semibold(12.5),
+                        egui::Color32::WHITE,
+                    );
+                });
+            }
+            theme::text(ui, &artist.name, theme::bold(56.0), egui::Color32::WHITE);
         },
     );
 }
 
-/// Monthly listeners, which Spotify's playback session reads with the
-/// popular songs' play counts, then followers and genres.
+fn artist_verified(profile: Option<&crate::session_reads::ArtistProfile>) -> bool {
+    profile.and_then(|profile| profile.verified) == Some(true)
+}
+
+/// Monthly listeners are the primary artist statistic when Spotify returns
+/// them. Followers and genres fill the line in responses without that count.
 fn artist_byline(
     locale: Locale,
     artist: &Artist,
@@ -812,6 +867,7 @@ fn artist_byline(
             .replace("{count}", &util::format_count(listeners)),
             None,
         ));
+        return byline;
     }
     if let Some(followers) = &artist.followers {
         byline.push((
@@ -919,11 +975,22 @@ mod tests {
                 .map(|(text, _)| text)
                 .collect::<Vec<_>>()
         };
-        assert_eq!(
-            texts(Some(8_123_456)),
-            ["8,123,456 monthly listeners", "1,200 followers", "indie"]
-        );
+        assert_eq!(texts(Some(8_123_456)), ["8,123,456 monthly listeners"]);
         assert_eq!(texts(None), ["1,200 followers", "indie"]);
+    }
+
+    #[test]
+    fn artist_banner_uses_spotify_verification_state() {
+        assert!(!artist_verified(None));
+        assert!(!artist_verified(Some(
+            &crate::session_reads::ArtistProfile::default()
+        )));
+        assert!(artist_verified(Some(
+            &crate::session_reads::ArtistProfile {
+                verified: Some(true),
+                ..Default::default()
+            }
+        )));
     }
 
     #[test]

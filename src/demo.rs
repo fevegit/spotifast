@@ -478,6 +478,15 @@ pub fn populate(app: &mut App) {
         .insert(DiscographyFilter::All.groups().to_string(), albums);
     app.artist_pages.insert("art0".into(), artist_page);
     app.saved.insert("spotify:artist:art0".into(), true);
+    let demo_artist = artist(0);
+    app.artist_profiles.insert(
+        demo_artist.uri.clone(),
+        crate::session_reads::ArtistProfile {
+            verified: Some(true),
+            ..Default::default()
+        },
+    );
+    app.play_counts.insert(demo_artist.uri, 28_700_000);
 
     // Play counts for the album's songs and the artist's popular ones.
     for (index, track) in tracks.iter().take(12).enumerate() {

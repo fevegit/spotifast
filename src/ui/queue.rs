@@ -12,6 +12,10 @@ use crate::theme::{self, Icon};
 
 use super::widgets::{self, TrackRow};
 
+/// Spotify's queue is a compact right-hand panel; keep its minimum narrow
+/// enough to fit beside a normal content page at the standard desktop size.
+pub(crate) const SIDE_PANEL_MIN_WIDTH: f32 = 248.0;
+
 pub fn page(app: &mut App, ui: &mut egui::Ui) {
     let palette = app.palette;
     ui.add_space(8.0);
@@ -39,7 +43,7 @@ pub fn side_panel(app: &mut App, ui: &mut egui::Ui) {
     let fit = super::yielding_panel(
         ui,
         "queue-panel",
-        theme::SIDE_PANEL_MIN_WIDTH..=560.0,
+        SIDE_PANEL_MIN_WIDTH..=560.0,
         app.settings.queue_width,
         ui.available_width() - super::topbar::least_width(ui.ctx()),
     );

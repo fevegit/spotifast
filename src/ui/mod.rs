@@ -363,6 +363,16 @@ fn page_tint(app: &mut App, ctx: &Context) -> Option<Color32> {
     }
 }
 
+/// Spotify gives collection headers a narrower page inset and search a
+/// slightly wider one; keep the rest of the app on its existing spacing.
+fn page_padding(page: &Page) -> f32 {
+    match page {
+        Page::Playlist(_) | Page::Album(_) | Page::Artist(_) => 18.0,
+        Page::Search => 37.0,
+        _ => widgets::PAGE_PADDING,
+    }
+}
+
 fn central(app: &mut App, ui: &mut egui::Ui) {
     let palette = app.palette;
     let tint = page_tint(app, ui.ctx());
@@ -429,8 +439,8 @@ fn central(app: &mut App, ui: &mut egui::Ui) {
                 |ui| {
                     Frame::new()
                         .inner_margin(Margin {
-                            left: widgets::PAGE_PADDING as i8,
-                            right: widgets::PAGE_PADDING as i8,
+                            left: page_padding(&page) as i8,
+                            right: page_padding(&page) as i8,
                             top: 4,
                             bottom: 48,
                         })
@@ -1099,6 +1109,15 @@ mod window_chrome_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn collection_and_search_page_insets_match_spotify_geometry() {
+        assert_eq!(page_padding(&Page::Playlist("pl".into())), 18.0);
+        assert_eq!(page_padding(&Page::Album("al".into())), 18.0);
+        assert_eq!(page_padding(&Page::Artist("ar".into())), 18.0);
+        assert_eq!(page_padding(&Page::Search), 37.0);
+        assert_eq!(page_padding(&Page::Home), widgets::PAGE_PADDING);
+    }
 
     #[test]
     fn panel_minimum_fits_a_portrait_monitor() {

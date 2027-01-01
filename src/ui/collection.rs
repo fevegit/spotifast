@@ -52,8 +52,12 @@ pub(super) struct HeroImages<'a> {
     pub align_thumbnail: bool,
 }
 
-/// The larger of the hero's two cover sizes.
-pub(super) const HERO_ART: f32 = 177.0;
+/// The larger of the hero's cover sizes. Album pages use the wider artwork
+/// Spotify gives them, while playlist pages keep the smaller cover in their
+/// shorter header.
+pub(super) const HERO_ART: f32 = 169.0;
+const PLAYLIST_HERO_ART: f32 = 169.0;
+const GENERIC_HERO_ART: f32 = 177.0;
 
 /// The artwork widths a page header asks for on this display: its own
 /// cover, and the card's, which the page was likely opened from and so is
@@ -105,11 +109,11 @@ pub(super) fn hero(app: &mut App, ui: &mut egui::Ui, hero: Hero<'_>) {
         .thumbnail
         .and_then(|uri| app.softened_covers.texture(ui.ctx(), &art, uri));
     ui.add_space(12.0);
-    let cover_size = if ui.available_width() > 720.0 {
-        HERO_ART
-    } else {
-        160.0
-    };
+    let cover_size = hero_cover_size(
+        ui.available_width(),
+        hero.album_uri.is_some(),
+        hero.avatar.is_some(),
+    );
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 24.0;
         // Clicking the cover shows it enlarged (#586).
@@ -167,9 +171,16 @@ pub(super) fn hero(app: &mut App, ui: &mut egui::Ui, hero: Hero<'_>) {
             let width = ui.available_width();
             ui.set_width(width);
             ui.spacing_mut().item_spacing.y = 6.0;
-            ui.add_space(cover_size * 0.08);
-            theme::text(ui, hero.kind.as_ref(), theme::medium(12.5), palette.text);
-            let mut size = if cover_size > 170.0 { 56.0 } else { 40.0 };
+            let collection = hero.album_uri.is_some() || hero.avatar.is_some();
+            if collection {
+                // Album and playlist titles sit low in Spotify's cover row,
+                // with metadata tucked under the title and no kind label.
+                ui.add_space(cover_size * 0.52);
+            } else {
+                ui.add_space(cover_size * 0.08);
+                theme::text(ui, hero.kind.as_ref(), theme::medium(12.5), palette.text);
+            }
+            let mut size = if collection { 48.0 } else { 40.0 };
             loop {
                 let galley = ui.painter().layout_no_wrap(
                     hero.title.to_string(),
@@ -237,6 +248,32 @@ pub(super) fn hero(app: &mut App, ui: &mut egui::Ui, hero: Hero<'_>) {
         });
     });
     ui.add_space(20.0);
+}
+
+fn hero_cover_size(width: f32, album: bool, playlist: bool) -> f32 {
+    if width <= 720.0 {
+        160.0
+    } else if album {
+        HERO_ART
+    } else if playlist {
+        PLAYLIST_HERO_ART
+    } else {
+        GENERIC_HERO_ART
+    }
+}
+
+#[cfg(test)]
+mod hero_geometry_tests {
+    use super::*;
+
+    #[test]
+    fn album_and_playlist_headers_match_spotifys_cover_size() {
+        assert_eq!(hero_cover_size(800.0, true, false), 169.0);
+        assert_eq!(hero_cover_size(800.0, false, true), 169.0);
+        assert_eq!(hero_cover_size(800.0, false, false), 177.0);
+        assert_eq!(hero_cover_size(700.0, true, false), 160.0);
+        assert_eq!(hero_cover_size(700.0, false, true), 160.0);
+    }
 }
 
 /// A description on one line, its links clickable as in Spotify: a Spotify
