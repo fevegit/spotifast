@@ -548,11 +548,17 @@ fn apply_to_style(style: &mut egui::Style, palette: &Palette) {
 /// renders text.
 fn install_fonts(ctx: &egui::Context) {
     let emoji = egui::FontData::from_static(include_bytes!("../assets/fonts/NotoEmoji.ttf"));
-    // fastframe after eef4014 draws the platform's face by default;
-    // Spotifast keeps Inter.
+    // Figtree (SIL OFL) is the open face closest in width and shape to the
+    // one Spotify draws. Inter stays behind it for the scripts it lacks.
+    static FIGTREE: std::sync::LazyLock<fastframe_fonts::LocalFont> =
+        std::sync::LazyLock::new(|| {
+            let bytes = include_bytes!("../assets/fonts/Figtree.ttf").to_vec();
+            fastframe_fonts::LocalFont::from_bytes(bytes, 0).expect("the bundled font is valid")
+        });
     let mut fonts = fastframe_fonts::FontSetup::default()
         .primary(fastframe_fonts::Primary::Inter)
         .companion("noto_emoji", std::sync::Arc::new(emoji))
+        .local_font(FIGTREE.clone())
         .definitions();
     text_rendering().apply_to(&mut fonts);
     ctx.set_fonts(fonts);
@@ -1741,8 +1747,8 @@ pub(crate) mod tests {
         output.textures_delta.clear();
     }
 
-    /// The monochrome emoji face comes right after Inter at every weight
-    /// and in the monospace family, ahead of egui's own emoji pair.
+    /// Figtree leads every weight, then Inter for the scripts it lacks, then
+    /// the monochrome emoji face ahead of egui's own emoji pair.
     #[test]
     fn the_emoji_face_follows_inter_everywhere() {
         let ctx = egui::Context::default();
@@ -1753,7 +1759,12 @@ pub(crate) mod tests {
         let fonts = ctx.fonts(|fonts| fonts.definitions().clone());
         for weight in fastframe_fonts::Weight::ALL {
             let family = &fonts.families[&weight.family()];
-            assert_eq!(family[..2], [weight.name(), "noto_emoji"], "{weight:?}");
+            let figtree = format!("fastframe-local-{}", weight.name());
+            assert_eq!(
+                family[..3],
+                [figtree.as_str(), weight.name(), "noto_emoji"],
+                "{weight:?}"
+            );
         }
         assert_eq!(
             fonts.families[&egui::FontFamily::Monospace][1],

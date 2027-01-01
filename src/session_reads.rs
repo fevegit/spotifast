@@ -386,11 +386,18 @@ const MAX_PLAY_COUNT_ROWS: usize = 1000;
 pub struct ArtistProfile {
     pub biography: Option<String>,
     pub verified: Option<bool>,
+    /// The artist's wide header picture, or else their avatar.
+    pub image: Option<String>,
 }
 
 fn artist_profile(body: &serde_json::Value) -> ArtistProfile {
     let profile = body.pointer("/data/artistUnion/profile");
+    let visuals = body.pointer("/data/artistUnion/visuals");
     ArtistProfile {
+        image: ["/headerImage/sources/0/url", "/avatarImage/sources/0/url"]
+            .iter()
+            .find_map(|path| visuals?.pointer(path)?.as_str())
+            .map(str::to_string),
         biography: profile
             .and_then(|p| p.pointer("/biography/text"))
             .and_then(|v| v.as_str())
@@ -2715,6 +2722,20 @@ mod tests {
                 .biography
                 .is_none()
         );
+    }
+
+    #[test]
+    fn an_artist_overview_carries_its_picture() {
+        let source = |url: &str| serde_json::json!({"sources": [{"url": url}]});
+        let body = |visuals| serde_json::json!({"data": {"artistUnion": {"visuals": visuals}}});
+        let image = |visuals| super::artist_profile(&body(visuals)).image;
+        let both = serde_json::json!({
+            "headerImage": source("header"), "avatarImage": source("avatar")
+        });
+        assert_eq!(image(both).as_deref(), Some("header"));
+        let avatar = serde_json::json!({"headerImage": null, "avatarImage": source("avatar")});
+        assert_eq!(image(avatar).as_deref(), Some("avatar"));
+        assert_eq!(image(serde_json::json!({})), None);
     }
 
     #[test]

@@ -662,7 +662,7 @@ pub fn menu_item_enabled(
 ) -> bool {
     let mut item = MenuItem::new(label).disabled(!enabled);
     if let Some(icon) = icon {
-        item = item.icon(icon.image(palette.secondary, 16.0));
+        item = item.icon(icon.image(palette.secondary, 14.0));
     }
     ui.add(item).clicked() && enabled
 }
@@ -677,7 +677,7 @@ pub fn menu_submenu<R>(
 ) -> Option<R> {
     let mut item = MenuItem::new(label);
     if let Some(icon) = icon {
-        item = item.icon(icon.image(palette.secondary, 16.0));
+        item = item.icon(icon.image(palette.secondary, 14.0));
     }
     ui.submenu(item, add_contents).inner
 }
@@ -740,7 +740,7 @@ fn menu_item_response(
 ) -> (egui::Response, bool) {
     let width = ui.available_width();
     let (rect, response) = ui.allocate_exact_size(
-        vec2(width, 28.0),
+        vec2(width, 24.0),
         if enabled {
             Sense::click()
         } else {
@@ -750,30 +750,30 @@ fn menu_item_response(
     if ui.is_rect_visible(rect) {
         if (response.hovered() || highlighted) && enabled {
             ui.painter()
-                .rect_filled(rect, CornerRadius::same(6), palette.surface_hover);
+                .rect_filled(rect, CornerRadius::same(4), palette.surface_hover);
         }
         let color = if enabled { palette.text } else { palette.dim };
-        let mut x = rect.left() + 10.0;
+        let mut x = rect.left() + 11.0;
         if let Some(icon) = icon {
             let icon_rect =
-                Rect::from_center_size(pos2(x + 8.0, rect.center().y), Vec2::splat(16.0));
+                Rect::from_center_size(pos2(x + 7.0, rect.center().y), Vec2::splat(14.0));
             icon.image(
                 if enabled {
                     palette.secondary
                 } else {
                     palette.dim
                 },
-                16.0,
+                14.0,
             )
             .paint_at(ui, icon_rect);
-            x += 26.0;
+            x += 21.0;
         }
         // A playlist can be named a paragraph; the label ends at the menu's
         // edge instead of running past it.
         let galley = crate::bidi::layout(
             ui.painter(),
             label,
-            theme::regular(13.5),
+            theme::regular(11.0),
             color,
             (rect.right() - 10.0 - x).max(0.0),
             1,
@@ -833,8 +833,8 @@ pub fn picked_menu(
 ) {
     let palette = app.palette;
     let locale = app.locale;
-    ui.ui().set_min_width(220.0);
-    ui.ui().set_max_width(300.0);
+    ui.ui().set_min_width(200.0);
+    ui.ui().set_max_width(220.0);
     let count = songs.len();
     let uris: Vec<String> = songs.iter().map(|item| item.uri().to_string()).collect();
     ui.label(
@@ -1066,8 +1066,8 @@ pub(crate) fn playlist_picker(
 ) -> egui::Response {
     let palette = app.palette;
     let locale = app.locale;
-    ui.set_min_width(220.0);
-    ui.set_max_width(300.0);
+    ui.set_min_width(200.0);
+    ui.set_max_width(220.0);
     let width = ui.available_width();
     let field_id = ui.make_persistent_id("playlist-filter");
     let highlight_id = ui.make_persistent_id("playlist-highlight");
@@ -1274,7 +1274,7 @@ fn picker_row(
         let galley = crate::bidi::layout(
             ui.painter(),
             label,
-            theme::regular(13.5),
+            theme::regular(11.0),
             palette.text,
             (right - x).max(0.0),
             1,
@@ -1354,8 +1354,8 @@ fn item_menu_at(
 ) {
     let palette = app.palette;
     let locale = app.locale;
-    ui.ui().set_min_width(220.0);
-    ui.ui().set_max_width(300.0);
+    ui.ui().set_min_width(200.0);
+    ui.ui().set_max_width(220.0);
     let uri = item.uri().to_string();
     let label = item.name().to_string();
     // A local file queues only on this computer's player (#1002).
@@ -1684,7 +1684,7 @@ pub fn context_menu_items(
     let palette = app.palette;
     let locale = app.locale;
     ui.ui().set_min_width(200.0);
-    ui.ui().set_max_width(300.0);
+    ui.ui().set_max_width(220.0);
     let kind = util::uri_kind(uri).unwrap_or("");
     if menu_item(ui, &palette, Some(Icon::Play), &gettext(locale, "Play")) {
         app.actions.push(Action::PlayContext {
@@ -1931,7 +1931,7 @@ fn plays_fit(width: f32) -> bool {
 /// The number column's width, in rows and in the header alike. Without a
 /// cover beside it the column itself keeps the number clear of the title.
 pub(crate) fn number_width(show_cover: bool) -> f32 {
-    if show_cover { 26.0 } else { 38.0 }
+    if show_cover { 37.0 } else { 38.0 }
 }
 
 fn columns(width: f32, row: &TrackRow<'_>) -> Columns {

@@ -78,16 +78,18 @@ pub fn look(palette: &Palette) -> Look {
                 ShadowShape::down(6, 20),
                 ShadowShape::down(6, 24),
             );
-            // Descriptions under a setting's title, at 12.5.
-            shape.type_scale.subheadline.size = 12.5;
+            // Spotify's desktop at this scale sets menus and rows in 11, with
+            // the descriptions under a setting's title half a point smaller.
+            shape.type_scale.body.size = 11.0;
+            shape.type_scale.subheadline.size = 10.5;
             let metrics = &mut shape.metrics;
-            // Menus: 28-point rows, text 10 in, the icon's 16 and 10 to the
-            // label, 6 around the rows (widgets.rs before fastframe-ui).
-            metrics.menu.row_height = 28.0;
-            metrics.menu.padding = 6.0;
-            metrics.menu.inset = 10.0;
-            metrics.menu.icon = 16.0;
-            metrics.menu.icon_gap = 10.0;
+            // Menus as Spotify's desktop draws them: 24-point rows, 4 around
+            // them, a small icon and the label 36 in from the edge.
+            metrics.menu.row_height = 24.0;
+            metrics.menu.padding = 4.0;
+            metrics.menu.inset = 11.0;
+            metrics.menu.icon = 14.0;
+            metrics.menu.icon_gap = 7.0;
             metrics.menu.separator = 9.0;
             metrics.popover.radius = fastframe_ui::metrics::Corner::Points(f32::from(RADIUS));
             metrics.dialog.radius = fastframe_ui::metrics::Corner::Points(f32::from(RADIUS + 2));

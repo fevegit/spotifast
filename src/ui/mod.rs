@@ -367,7 +367,7 @@ fn page_tint(app: &mut App, ctx: &Context) -> Option<Color32> {
 /// slightly wider one; keep the rest of the app on its existing spacing.
 fn page_padding(page: &Page) -> f32 {
     match page {
-        Page::Playlist(_) | Page::Album(_) | Page::Artist(_) => 18.0,
+        Page::Playlist(_) | Page::Album(_) | Page::Artist(_) | Page::LikedSongs => 18.0,
         Page::Search => 37.0,
         _ => widgets::PAGE_PADDING,
     }
@@ -1114,6 +1114,7 @@ mod tests {
     fn collection_and_search_page_insets_match_spotify_geometry() {
         assert_eq!(page_padding(&Page::Playlist("pl".into())), 18.0);
         assert_eq!(page_padding(&Page::Album("al".into())), 18.0);
+        assert_eq!(page_padding(&Page::LikedSongs), 18.0);
         assert_eq!(page_padding(&Page::Artist("ar".into())), 18.0);
         assert_eq!(page_padding(&Page::Search), 37.0);
         assert_eq!(page_padding(&Page::Home), widgets::PAGE_PADDING);

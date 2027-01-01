@@ -16,7 +16,7 @@ class Process(c.Structure):
     _fields_ = [("handle", w.HANDLE), ("thread", w.HANDLE), ("pid", w.DWORD), ("tid", w.DWORD)]
 class Memory(c.Structure):
     _fields_ = [("cb", w.DWORD), ("faults", w.DWORD)] + [(n, c.c_size_t) for n in
-        ("peak", "working", "quota_peak_paged", "quota_paged", "quota_peak_nonpaged", "quota_nonpaged", "pagefile", "peak_pagefile")]
+        ("peak", "working", "quota_peak_paged", "quota_paged", "quota_peak_nonpaged", "quota_nonpaged", "pagefile", "peak_pagefile", "private")]
 u.CreateDesktopW.argtypes = [w.LPCWSTR,w.LPCWSTR,c.c_void_p,w.DWORD,w.DWORD,c.c_void_p]
 u.CreateDesktopW.restype = w.HANDLE
 u.CloseDesktop.argtypes = [w.HANDLE]
@@ -35,7 +35,7 @@ def sample(handle):
     mem=Memory(); mem.cb=c.sizeof(mem)
     check(p.GetProcessMemoryInfo(handle,c.byref(mem),mem.cb))
     ticks=lambda t: (t.dwHighDateTime << 32) + t.dwLowDateTime
-    return (ticks(kernel)+ticks(user))/1e7, mem.working/1048576
+    return (ticks(kernel)+ticks(user))/1e7, mem.working/1048576, mem.private/1048576
 callback_type = c.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
 u.EnumDesktopWindows.argtypes = [w.HANDLE, callback_type, w.LPARAM]
 u.GetWindowThreadProcessId.argtypes = [w.HWND, c.POINTER(w.DWORD)]

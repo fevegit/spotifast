@@ -59,7 +59,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                     .unwrap_or_else(|| {
                         crate::i18n::gettext(app.locale, "Now playing").into_owned()
                     });
-                theme::text(ui, heading, theme::bold(14.0), palette.text);
+                theme::text(ui, heading, theme::bold(12.5), palette.text);
                 ui.add_space(12.0);
                 let side = ui.available_width();
                 let (rect, _) = ui.allocate_exact_size(Vec2::splat(side), egui::Sense::hover());
@@ -82,7 +82,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                     let title = crate::bidi::layout(
                         ui.painter(),
                         &now.title,
-                        theme::bold(17.0),
+                        theme::bold(16.5),
                         palette.text,
                         ui.available_width().max(1.0),
                         1,
@@ -155,10 +155,19 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                     if !app.play_count_reads.contains_key(&uri) {
                         app.actions.push(Action::RequestPlayCounts(uri.clone()));
                     }
+                    // The overview read for the listener count carries a picture;
+                    // the Web API's artist is the fallback.
                     let image = app
-                        .known_artist(id)
-                        .and_then(|a| crate::api::models::pick_image(&a.images, app.art_px(side)))
-                        .map(str::to_owned);
+                        .artist_profiles
+                        .get(&uri)
+                        .and_then(|profile| profile.image.clone())
+                        .or_else(|| {
+                            app.known_artist(id)
+                                .and_then(|a| {
+                                    crate::api::models::pick_image(&a.images, app.art_px(side))
+                                })
+                                .map(str::to_owned)
+                        });
                     if image.is_none()
                         && app.network_reachable
                         && app.is_connected()

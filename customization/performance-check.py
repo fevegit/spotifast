@@ -6,7 +6,7 @@ from pathlib import Path
 rows = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
 failed = []
 for scenario in ("background", "minimized", "navigation", "scroll", "playback"):
-    for metric, tolerance in (("window_ms", 100), ("working_set_mib", 12),
+    for metric, tolerance in (("window_ms", 100), ("working_set_mib", 12), ("private_mib", 12),
                               ("cpu_one_core_percent", 3), ("gpu_engine_sum_percent", 5)):
         values = []
         for build in ("baseline", "candidate"):

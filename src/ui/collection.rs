@@ -103,6 +103,22 @@ pub(super) fn hero_images<'a>(
 
 pub(super) fn hero(app: &mut App, ui: &mut egui::Ui, hero: Hero<'_>) {
     let palette = app.palette;
+    // Spotify heads Liked Songs with the title and the count alone.
+    if hero.liked {
+        ui.add_space(69.0);
+        // Spotify's title face is set tighter than Figtree's default.
+        ui.add(egui::Label::new(
+            egui::RichText::new(hero.title)
+                .font(theme::bold(51.0))
+                .extra_letter_spacing(-1.4)
+                .color(palette.text),
+        ));
+        if let Some((count, _)) = hero.byline.last() {
+            theme::text(ui, count, theme::regular(11.0), palette.secondary);
+        }
+        ui.add_space(22.0);
+        return;
+    }
     let art = app.backend.art().clone();
     let softened = hero
         .images
@@ -148,25 +164,21 @@ pub(super) fn hero(app: &mut App, ui: &mut egui::Ui, hero: Hero<'_>) {
         }
         let radius = if hero.round { cover_size / 2.0 } else { 6.0 };
         widgets::paint_shadow(ui, &palette, rect, radius);
-        if hero.liked {
-            super::sidebar::liked_cover(ui, rect, radius);
-        } else {
-            widgets::paint_cover_with_thumbnail(
-                ui,
-                &palette,
-                widgets::CoverSources {
-                    requested: hero.images.image,
-                    previous: hero.images.previous,
-                    softened: softened.as_ref(),
-                    thumbnail: hero.images.thumbnail,
-                    align_thumbnail: hero.images.align_thumbnail,
-                },
-                rect,
-                radius,
-                if hero.round { Icon::User } else { Icon::Music },
-                Some(app.backend.art()),
-            );
-        }
+        widgets::paint_cover_with_thumbnail(
+            ui,
+            &palette,
+            widgets::CoverSources {
+                requested: hero.images.image,
+                previous: hero.images.previous,
+                softened: softened.as_ref(),
+                thumbnail: hero.images.thumbnail,
+                align_thumbnail: hero.images.align_thumbnail,
+            },
+            rect,
+            radius,
+            if hero.round { Icon::User } else { Icon::Music },
+            Some(app.backend.art()),
+        );
         ui.vertical(|ui| {
             let width = ui.available_width();
             ui.set_width(width);

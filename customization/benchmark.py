@@ -82,6 +82,7 @@ def main():
                         "window_ms": round(data["ready_seconds"] * 1000) if data["ready_seconds"] else None,
                         "cpu_one_core_percent": round(100 * (last[1] - first[1]) / (last[0] - first[0]), 2),
                         "working_set_mib": round(statistics.median(s[2] for s in stable), 1),
+                        "private_mib": round(statistics.median(s[3] for s in stable), 1),
                         "gpu_engine_sum_percent": data["gpu_engine_sum_percent"],
                         "gpu_counter_instances": data["gpu_counter_instances"],
                         "posted_input_count": data["posted_input_count"],
