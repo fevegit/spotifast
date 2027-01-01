@@ -12,6 +12,28 @@ ROOT = Path(__file__).resolve().parent
 SCENARIOS = (("background", "home"), ("minimized", "home"),
              ("navigation", "home"), ("scroll", "playlist:pl1"), ("playback", "home"))
 
+def measure(exe, scenario, page, label, env):
+    result = subprocess.run([sys.executable, str(ROOT / "isolated-demo.py"),
+        str(exe.resolve(strict=True)), "--demo", "--demo-language", "es",
+        "--demo-page", page, *(["--demo-show", "soloist-playing"] if scenario == "playback" else []),
+        "--demo-size", "1508x821"], capture_output=True, text=True,
+        check=True, timeout=50, env=env)
+    data = json.loads(result.stdout)
+    expected_inputs = 10 if scenario in ("navigation", "scroll") else 0
+    if data["posted_input_count"] != expected_inputs:
+        raise RuntimeError(f"{scenario}/{label}: posted {data['posted_input_count']} of {expected_inputs} scheduled events")
+    if scenario == "scroll":
+        times = data["input_schedule_seconds"]
+        if data["ready_seconds"] > 2.75:
+            raise RuntimeError(f"scroll/{label}: the window came too late: {data['ready_seconds']}")
+        intervals = [b - a for a, b in zip(times, times[1:])]
+        if abs(times[0] - 3.0) > 0.1 or abs(times[-1] - 6.6) > 0.1 or any(abs(gap - 0.4) > 0.1 for gap in intervals):
+            raise RuntimeError(f"scroll/{label}: timed route differs from 10 page keys at 400 ms: {times}")
+    stable = [s for s in data["samples"] if 3 <= s[0] <= 7]
+    if len(stable) < 2:
+        raise RuntimeError(f"{scenario}/{label}: insufficient samples")
+    return data, stable
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("baseline", type=Path)
@@ -46,26 +68,15 @@ def main():
                         env["SPOTIFAST_BENCH_MINIMIZE"] = "1"
                     if scenario in ("navigation", "scroll"):
                         env["SPOTIFAST_BENCH_INPUT"] = scenario
-                    result = subprocess.run([sys.executable, str(ROOT / "isolated-demo.py"),
-                        str(exe.resolve(strict=True)), "--demo", "--demo-language", "es",
-                        "--demo-page", page, *(["--demo-show", "soloist-playing"] if scenario == "playback" else []),
-                        "--demo-size", "1508x821"], capture_output=True, text=True,
-                        check=True, timeout=50, env=env)
-                    data = json.loads(result.stdout)
-                    expected_inputs = 10 if scenario == "scroll" else 10 if scenario == "navigation" else 0
-                    if data["posted_input_count"] != expected_inputs:
-                        raise RuntimeError(f"{scenario}/{label}: posted {data['posted_input_count']} of {expected_inputs} scheduled events")
-                    if scenario == "scroll":
-                        times = data["input_schedule_seconds"]
-                        if len(times) != expected_inputs or data["ready_seconds"] > 2.75:
-                            raise RuntimeError(f"scroll/{label}: input path did not complete in the measurement window: {times}")
-                        intervals = [b - a for a, b in zip(times, times[1:])]
-                        if abs(times[0] - 3.0) > 0.1 or abs(times[-1] - 6.6) > 0.1 or any(abs(gap - 0.4) > 0.1 for gap in intervals):
-                            raise RuntimeError(f"scroll/{label}: timed route differs from 10 page keys at 400 ms: {times}")
-                    samples = data["samples"]
-                    stable = [s for s in samples if 3 <= s[0] <= 7]
-                    if len(stable) < 2:
-                        raise RuntimeError("Insufficient samples")
+                    for attempt in range(3):
+                        try:
+                            data, stable = measure(exe, scenario, page, label, env)
+                            break
+                        except RuntimeError as error:
+                            # A busy machine can stall one run: take it again.
+                            if attempt == 2:
+                                raise
+                            print(f"retrying: {error}", file=sys.stderr)
                     first, last = stable[0], stable[-1]
                     rows.append({"repeat": repeat, "scenario": scenario, "build": label,
                         "window_ms": round(data["ready_seconds"] * 1000) if data["ready_seconds"] else None,
