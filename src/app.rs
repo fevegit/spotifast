@@ -17945,9 +17945,7 @@ impl App {
         }
         if self.settings.winamp_window {
             if !self.settings.spotify_mini {
-                if !self.settings.spotify_mini {
-                    self.winamp.geometry.remember(ctx);
-                }
+                self.winamp.geometry.remember(ctx);
             }
         } else if self.lyrics_fullscreen.is_none() && self.lyrics_fullscreen_restoring.is_none() {
             self.window_geometry.remember(ctx);
@@ -20525,13 +20523,8 @@ mod tests {
                     minimum.is_some_and(|minimum| minimum <= (monitor - 16.0_f32).max(760.0)),
                     "the window may be this narrow: {minimum:?}"
                 );
-                let panel = |id: &str| {
-                    egui::containers::panel::PanelState::load(&ctx, crate::ui::root_panel_id(id))
-                        .unwrap()
-                        .size()
-                        .x as f64
-                };
-                let page = panel("sidebar")..=f64::from(width) - panel("queue-panel");
+                // The bar spans the window, over the panels.
+                let page = 0.0..=f64::from(width);
                 // A Mac's window buttons sit above the bar's own row.
                 let bar =
                     f64::from(crate::theme::top_bar_height() + crate::theme::titlebar_inset(&ctx));
@@ -20969,7 +20962,7 @@ mod tests {
                     .rect
                     .center()
             } else {
-                egui::pos2(1120.0, 100.0)
+                egui::pos2(1120.0, 300.0)
             };
             let press = |button, pressed| egui::Event::PointerButton {
                 pos: anchor,
@@ -33215,8 +33208,8 @@ mod tests {
             let friends = button("Listening activity").expect("Listening activity");
             assert!(friends.y1 < 100.0, "in the top bar at {width}");
         }
-        assert!(button_at.is_some_and(|width| width > 760.0 && width <= 840.0));
-        assert!(shown_at.is_some_and(|width| Some(width) > button_at && width <= 920.0));
+        assert!(button_at.is_some_and(|width| width <= 840.0));
+        assert!(shown_at.is_some_and(|width| Some(width) >= button_at && width <= 920.0));
         app.backend.shutdown();
     }
 

@@ -43,7 +43,6 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             ..crate::theme::Palette::dark()
         };
     }
-    let palette = app.palette;
     let fill = Color32::BLACK;
     egui::Panel::bottom("player-bar")
         .exact_size(theme::PLAYER_BAR_HEIGHT)
@@ -52,13 +51,13 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         .frame(
             Frame::new()
                 .fill(fill)
-                .inner_margin(Margin::symmetric(16, 0)),
+                .inner_margin(Margin::symmetric(12, 0)),
         )
         .show(ui, |ui| {
             let rect = ui.max_rect();
             let now = app.now_playing();
             // The whole bar, margins included, behind everything else.
-            let behind = rect.expand2(vec2(16.0, 0.0));
+            let behind = rect.expand2(vec2(12.0, 0.0));
             if visualizer(app, ui, behind, now.as_ref()) {
                 theme::visualiser_frame(ui.ctx(), app.visualiser_fps());
             }
@@ -76,11 +75,6 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             if empty.as_ref().is_some_and(egui::Response::clicked) {
                 app.actions.push(Action::CyclePlayerBarVis);
             }
-            ui.painter().hline(
-                rect.x_range(),
-                rect.top() + 0.5,
-                egui::Stroke::new(1.0, palette.outline),
-            );
             let width = rect.width();
             let side = (width * 0.3).clamp(200.0, 420.0);
             let cy = rect.center().y;
@@ -397,7 +391,7 @@ fn waveform(
 fn now_playing_block(app: &mut App, ui: &mut egui::Ui, region: Rect, now: Option<&NowPlaying>) {
     let palette = app.palette;
     let cy = region.center().y;
-    let cover_rect = Rect::from_min_size(pos2(region.left() + 4.0, cy - 28.0), Vec2::splat(56.0));
+    let cover_rect = Rect::from_min_size(pos2(region.left(), cy - 21.5), Vec2::splat(43.0));
 
     let Some(now) = now else {
         super::widgets::paint_cover(ui, &palette, None, cover_rect, 6.0, Icon::Music, None);
@@ -415,13 +409,13 @@ fn now_playing_block(app: &mut App, ui: &mut egui::Ui, region: Rect, now: Option
         theme::text(
             &mut text_ui,
             gettext(app.locale, "Nothing playing"),
-            theme::medium(14.0),
+            theme::medium(12.0),
             palette.secondary,
         );
         theme::text(
             &mut text_ui,
             gettext(app.locale, "Pick a song, album, or playlist"),
-            theme::regular(12.0),
+            theme::regular(10.5),
             palette.dim,
         );
         return;
@@ -434,7 +428,7 @@ fn now_playing_block(app: &mut App, ui: &mut egui::Ui, region: Rect, now: Option
         "player-bar",
         app.small_art(now, cover_rect.width()),
         cover_rect,
-        6.0,
+        3.0,
     );
     let song = app.now_playing_item();
     let drag_sense = if song.is_some() {
@@ -500,14 +494,14 @@ fn now_playing_block(app: &mut App, ui: &mut egui::Ui, region: Rect, now: Option
         let detail = stream_detail(app.locale, stream, app.settings.soloist_normalize);
         (stream.label(), colour, detail)
     });
-    let format_font = theme::medium(12.0);
+    let format_font = theme::medium(10.5);
     let displayed_text_width: f32 = {
         let title =
             ui.painter()
-                .layout_no_wrap(now.title.clone(), theme::medium(14.0), palette.text);
+                .layout_no_wrap(now.title.clone(), theme::medium(12.0), palette.text);
         let subtitle = ui.painter().layout_no_wrap(
             now.subtitle.clone(),
-            theme::regular(12.0),
+            theme::regular(10.5),
             palette.secondary,
         );
         let format = format.as_ref().map_or(0.0, |(label, colour, _)| {
@@ -523,7 +517,7 @@ fn now_playing_block(app: &mut App, ui: &mut egui::Ui, region: Rect, now: Option
             .max(format)
             .min(text_width)
     };
-    let text_height = if format.is_some() { 53.0 } else { 36.0 };
+    let text_height = if format.is_some() { 46.0 } else { 31.0 };
     let info_rect = Rect::from_min_size(
         pos2(text_left, cy - text_height / 2.0),
         vec2(text_width, text_height),
@@ -535,13 +529,13 @@ fn now_playing_block(app: &mut App, ui: &mut egui::Ui, region: Rect, now: Option
             .layout(Layout::top_down(Align::Min)),
     );
     text_ui.set_clip_rect(info_rect.intersect(ui.clip_rect()));
-    text_ui.spacing_mut().item_spacing.y = 2.0;
+    text_ui.spacing_mut().item_spacing.y = 1.0;
     // A title with nowhere to go reads as plain text: only a real
     // destination earns the link's underline.
     let title_response = if now.album_id.is_some() || now.show_id.is_some() {
-        theme::link(&mut text_ui, &now.title, theme::medium(14.0), palette.text)
+        theme::link(&mut text_ui, &now.title, theme::medium(12.0), palette.text)
     } else {
-        theme::text(&mut text_ui, &now.title, theme::medium(14.0), palette.text)
+        theme::text(&mut text_ui, &now.title, theme::medium(12.0), palette.text)
     }
     .interact(drag_sense);
     if title_response.clicked() {
@@ -557,9 +551,9 @@ fn now_playing_block(app: &mut App, ui: &mut egui::Ui, region: Rect, now: Option
             // An episode: the line under the title is the show's name, a
             // link only when the show's page exists.
             let response = if now.show_id.is_some() {
-                theme::link(ui, &now.subtitle, theme::regular(12.0), palette.secondary)
+                theme::link(ui, &now.subtitle, theme::regular(10.5), palette.secondary)
             } else {
-                theme::text(ui, &now.subtitle, theme::regular(12.0), palette.secondary)
+                theme::text(ui, &now.subtitle, theme::regular(10.5), palette.secondary)
             }
             .interact(drag_sense);
             if response.clicked()
@@ -572,12 +566,12 @@ fn now_playing_block(app: &mut App, ui: &mut egui::Ui, region: Rect, now: Option
             ui.spacing_mut().item_spacing.x = 0.0;
             for (index, artist) in now.artists.iter().enumerate() {
                 if index > 0 {
-                    theme::text(ui, ", ", theme::regular(12.0), palette.secondary);
+                    theme::text(ui, ", ", theme::regular(10.5), palette.secondary);
                 }
                 let response = if artist.id.is_some() {
-                    theme::link(ui, &artist.name, theme::regular(12.0), palette.secondary)
+                    theme::link(ui, &artist.name, theme::regular(10.5), palette.secondary)
                 } else {
-                    theme::text(ui, &artist.name, theme::regular(12.0), palette.secondary)
+                    theme::text(ui, &artist.name, theme::regular(10.5), palette.secondary)
                 }
                 .interact(drag_sense);
                 if response.clicked()
@@ -631,7 +625,7 @@ fn now_playing_block(app: &mut App, ui: &mut egui::Ui, region: Rect, now: Option
         // A liked heart stays green under the pointer, like shuffle.
         let (icon, color, hover, tooltip) = if saved {
             (
-                Icon::CircleCheck,
+                Icon::CircleCheckFilled,
                 palette.accent,
                 palette.accent_hover,
                 gettext(app.locale, "Add to playlist"),
@@ -653,7 +647,7 @@ fn now_playing_block(app: &mut App, ui: &mut egui::Ui, region: Rect, now: Option
                 .max_rect(heart_rect)
                 .layout(Layout::centered_and_justified(egui::Direction::LeftToRight)),
         );
-        let response = theme::icon_button(&mut heart_ui, icon, 17.0, color, hover, &tooltip);
+        let response = theme::icon_button(&mut heart_ui, icon, 13.0, color, hover, &tooltip);
         let popup_id = egui::Id::unique(LIKED_POPUP_ID);
         let query_id = popup_id.with("query");
         let checks_id = popup_id.with("checks");
@@ -741,8 +735,8 @@ fn now_playing_block(app: &mut App, ui: &mut egui::Ui, region: Rect, now: Option
 
 /// The transport's button widths: icon buttons occupy icon size + 12; the
 /// disc is 36.
-const TRANSPORT_WIDTHS: [f32; 5] = [29.0, 30.0, 36.0, 30.0, 29.0];
-const TRANSPORT_GAP: f32 = 10.0;
+const TRANSPORT_WIDTHS: [f32; 5] = [26.0, 26.0, 36.0, 26.0, 26.0];
+const TRANSPORT_GAP: f32 = 5.0;
 
 /// The transport's buttons from Shuffle to Repeat, centred in the bar.
 fn transport_width() -> f32 {
@@ -778,7 +772,7 @@ fn transport(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, region:
     // above the bar's midline and the progress row 23px below it. Measured
     // on screen this puts equal breathing room above and beneath the
     // cluster.
-    let cy = region.center().y - 7.0;
+    let cy = region.center().y - 9.5;
     let enabled = now.is_some_and(|now| now.can_control) || app.is_connected();
     let playing = now.is_some_and(|now| now.playing);
     let shuffle = now.map_or_else(|| app.playing_context_shuffle(), |now| now.shuffle);
@@ -812,7 +806,7 @@ fn transport(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, region:
         id,
         slot(widths[0]),
         Icon::Shuffle,
-        17.0,
+        14.0,
         shuffle_color,
         if shuffle {
             palette.accent_hover
@@ -840,7 +834,7 @@ fn transport(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, region:
         id,
         slot(widths[1]),
         Icon::SkipBackFilled,
-        18.0,
+        14.0,
         dim,
         palette.text,
         hidden,
@@ -896,7 +890,7 @@ fn transport(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, region:
         id,
         slot(widths[3]),
         Icon::SkipForwardFilled,
-        18.0,
+        14.0,
         dim,
         palette.text,
         hidden,
@@ -926,7 +920,7 @@ fn transport(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, region:
         id,
         slot(widths[4]),
         repeat_icon,
-        17.0,
+        14.0,
         repeat_color,
         if repeat == RepeatMode::Off {
             palette.text
@@ -943,8 +937,8 @@ fn transport(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, region:
 
     // Progress row, just below the buttons (disc bottom + 6px gap + half of
     // the time text's line height).
-    let row_cy = cy + 31.0;
-    let slider_width = (region.width() - 120.0).clamp(120.0, 620.0);
+    let row_cy = cy + 24.5;
+    let slider_width = (region.width() - 183.0).clamp(120.0, 500.0);
     let (position, duration) = now
         .map(|now| (now.position_ms, now.duration_ms))
         .unwrap_or((0, 0));
@@ -962,7 +956,7 @@ fn transport(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, region:
         pos2(slider_left - 8.0, row_cy),
         egui::Align2::RIGHT_CENTER,
         util::format_duration_ms(shown_position),
-        theme::regular(11.5),
+        theme::regular(10.5),
         time_color,
     );
     let slider_rect =
@@ -998,21 +992,24 @@ fn transport(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, region:
         pos2(slider_left + slider_width + 8.0, row_cy),
         egui::Align2::LEFT_CENTER,
         util::format_duration_ms(duration),
-        theme::regular(11.5),
+        theme::regular(10.5),
         time_color,
     );
 }
 
 /// What the right of the bar always holds, in points: the volume slider and
 /// its button, the devices, queue and lyrics buttons, and the gaps.
-const EXTRAS_WIDTH: f32 = 92.0 + 4.0 * (18.0 + theme::ICON_BUTTON_PAD) + 4.0 * 6.0 + 4.0;
+const EXTRAS_WIDTH: f32 = VOLUME_WIDTH + 4.0 * (EXTRA_ICON + theme::ICON_BUTTON_PAD) + 4.0;
+/// The volume slider's length, and the size of the icons around it.
+const VOLUME_WIDTH: f32 = 72.0;
+const EXTRA_ICON: f32 = 13.0;
 
 /// How many of the two window buttons, full screen first and then the mini
 /// player, have room beside the rest, keeping clear of the transport, with
 /// `room` points to the right of it.
 fn window_buttons_that_fit(room: f32) -> usize {
     let spare = room - EXTRAS_WIDTH - TRANSPORT_GAP;
-    let button = 18.0 + theme::ICON_BUTTON_PAD + 6.0;
+    let button = EXTRA_ICON + theme::ICON_BUTTON_PAD;
     (0..2)
         .take_while(|fitted| spare >= button * (fitted + 1) as f32)
         .count()
@@ -1021,7 +1018,7 @@ fn window_buttons_that_fit(room: f32) -> usize {
 /// The controls at the bar's right end.
 fn extras(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, transport_right: f32) {
     let palette = app.palette;
-    ui.spacing_mut().item_spacing.x = 6.0;
+    ui.spacing_mut().item_spacing.x = 0.0;
     let volume = now
         .map(|now| now.volume_percent)
         .unwrap_or_else(|| crate::app::volume_to_percent(app.local.volume));
@@ -1042,9 +1039,10 @@ fn extras(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, transport_
         let (icon, tip) = if inside {
             (Icon::Shrink, gettext(app.locale, "Leave full screen (Esc)"))
         } else {
-            (Icon::Expand, gettext(app.locale, "Full screen lyrics"))
+            (Icon::Maximize, gettext(app.locale, "Full screen lyrics"))
         };
-        if theme::icon_button(ui, icon, 18.0, palette.secondary, palette.text, &tip).clicked() {
+        if theme::icon_button(ui, icon, EXTRA_ICON, palette.secondary, palette.text, &tip).clicked()
+        {
             app.actions.push(Action::SetLyricsFullscreen(!inside));
         }
     }
@@ -1052,7 +1050,7 @@ fn extras(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, transport_
         && theme::icon_button(
             ui,
             Icon::PictureInPicture,
-            18.0,
+            EXTRA_ICON,
             palette.secondary,
             palette.text,
             super::keys::platform_shortcut(
@@ -1071,7 +1069,7 @@ fn extras(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, transport_
             egui::Id::unique("volume-slider"),
             &gettext(app.locale, "Volume (%)"),
             shown as f32 / 100.0,
-            92.0,
+            VOLUME_WIDTH,
             Some(0.05),
         ) {
             SliderEvent::Dragging(value) => {
@@ -1095,7 +1093,7 @@ fn extras(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, transport_
         if theme::icon_button(
             ui,
             volume_icon,
-            18.0,
+            EXTRA_ICON,
             palette.secondary,
             palette.text,
             &if shown == 0 {
@@ -1120,17 +1118,16 @@ fn extras(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, transport_
             "This device's volume can't be changed from Spotifast",
         ));
     }
-    ui.add_space(4.0);
     let remote = now.is_some_and(|now| !now.local) && !app.targets_own_soloist();
     // Playing elsewhere, the button shows that device's own icon.
     let icon = now
         .filter(|_| remote)
         .and_then(|now| now.device_kind.as_deref())
-        .map_or(Icon::Speaker, super::devices::device_icon);
+        .map_or(Icon::SpeakerConnect, super::devices::device_icon);
     let devices = theme::icon_button(
         ui,
         icon,
-        18.0,
+        EXTRA_ICON,
         if remote {
             palette.accent
         } else {
@@ -1151,8 +1148,8 @@ fn extras(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, transport_
     let queue_open = app.show_queue_panel || matches!(app.page(), Page::Queue);
     let queue_button = theme::icon_button(
         ui,
-        Icon::ListVideo,
-        18.0,
+        Icon::QueueLines,
+        EXTRA_ICON,
         if queue_open {
             palette.accent
         } else {
@@ -1177,8 +1174,8 @@ fn extras(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, transport_
     }
     if theme::icon_button(
         ui,
-        Icon::Mic,
-        18.0,
+        Icon::MicVocal,
+        EXTRA_ICON,
         if app.show_lyrics_panel {
             palette.accent
         } else {

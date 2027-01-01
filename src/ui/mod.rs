@@ -112,6 +112,10 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     if app.lyrics_fullscreen.is_some() {
         lyrics::fullscreen(app, ui);
     } else {
+        if app.palette.dark {
+            ui.painter()
+                .rect_filled(ui.available_rect_before_wrap(), 0.0, Color32::BLACK);
+        }
         if app.settings.sidebar_visible {
             sidebar::show(app, ui);
         }
@@ -366,16 +370,10 @@ fn central(app: &mut App, ui: &mut egui::Ui) {
         .frame(
             Frame::new()
                 .fill(palette.window)
-                .corner_radius(CornerRadius::same(8))
-                .outer_margin(Margin {
-                    left: 4,
-                    right: 4,
-                    top: 8,
-                    bottom: 8,
-                }),
+                .corner_radius(theme::PANEL_RADIUS)
+                .outer_margin(Margin::symmetric(theme::PANEL_GAP / 2, 0)),
         )
         .show(ui, |ui| {
-            ui.shrink_clip_rect(ui.max_rect());
             let rect = ui.max_rect();
             let page = app.page().clone();
             let overview = matches!(
@@ -458,7 +456,12 @@ fn central(app: &mut App, ui: &mut egui::Ui) {
                             }
                         });
                     if app.dialog.is_none() && !app.show_devices {
-                        keys::scroll_page(ui);
+                        let covered = match app.page() {
+                            Page::LikedSongs | Page::Playlist(_) | Page::Album(_) => STICKY_ROWS,
+                            Page::Artist(_) => STICKY_HEADER,
+                            _ => 0.0,
+                        };
+                        keys::scroll_page(ui, covered);
                     }
                 },
             );
@@ -471,7 +474,144 @@ fn central(app: &mut App, ui: &mut egui::Ui) {
                 scroll.state.clamped_offset().y,
                 palette.dark,
             );
+            sticky_header(app, ui, rect, scroll.state.clamped_offset().y, tint);
+            if palette.dark {
+                widgets::mask_corners(ui, rect, f32::from(theme::PANEL_RADIUS), Color32::BLACK);
+            }
         });
+}
+
+/// The height of the bar a scrolled collection keeps at the page's top.
+pub(crate) const STICKY_HEADER: f32 = 48.0;
+
+/// That bar and the song list's headings under it.
+pub(crate) const STICKY_ROWS: f32 = STICKY_HEADER + 28.0;
+
+/// The play button and name a collection's page keeps in sight once its hero
+/// has scrolled away, as Spotify's does.
+fn sticky_header(
+    app: &mut App,
+    ui: &mut egui::Ui,
+    page_rect: Rect,
+    scrolled: f32,
+    tint: Option<Color32>,
+) {
+    if scrolled < collection::HERO_ART + 60.0 {
+        return;
+    }
+    let (name, uri) = match app.page().clone() {
+        Page::LikedSongs => {
+            let Some(user) = app.user.as_ref() else {
+                return;
+            };
+            (
+                crate::i18n::gettext(app.locale, "Liked Songs").into_owned(),
+                crate::link::liked_songs_uri(&user.id),
+            )
+        }
+        Page::Playlist(id) => {
+            let Some(playlist) = app
+                .playlist_pages
+                .get(&id)
+                .and_then(|page| page.playlist.get())
+                .or_else(|| app.known_playlist(&id))
+            else {
+                return;
+            };
+            (playlist.name.clone(), format!("spotify:playlist:{id}"))
+        }
+        Page::Album(id) => {
+            let Some(album) = app
+                .album_pages
+                .get(&id)
+                .filter(|page| page.prerelease.is_none())
+                .and_then(|page| page.album.get())
+            else {
+                return;
+            };
+            (album.name.clone(), format!("spotify:album:{id}"))
+        }
+        Page::Artist(id) => {
+            let Some(artist) = app
+                .artist_pages
+                .get(&id)
+                .and_then(|page| page.artist.get())
+                .or_else(|| app.known_artist(&id))
+            else {
+                return;
+            };
+            (artist.name.clone(), format!("spotify:artist:{id}"))
+        }
+        _ => return,
+    };
+    let palette = app.palette;
+    let bar = Rect::from_min_size(page_rect.min, vec2(page_rect.width(), STICKY_HEADER));
+    let ground = if palette.dark {
+        Color32::BLACK
+    } else {
+        palette.window
+    };
+    let fill = tint.map_or(palette.surface, |tint| blend(ground, tint, 0.4));
+    // The rows scrolled under the bar are out of the pointer's reach.
+    ui.interact(bar, Id::unique("sticky-header"), egui::Sense::click());
+    ui.painter().rect_filled(bar, 0.0, fill);
+    collection::sticky_headings(
+        ui,
+        Rect::from_min_max(
+            bar.left_bottom(),
+            egui::pos2(bar.right(), bar.top() + STICKY_ROWS),
+        ),
+        &palette,
+    );
+    let here = app.playing_context_uri().as_deref() == Some(uri.as_str());
+    let playing = here && app.believed_playing();
+    let disc = Rect::from_center_size(
+        egui::pos2(bar.left() + 30.5, bar.center().y),
+        egui::Vec2::splat(37.0),
+    );
+    let clicked = theme::circle_button_in_cell(
+        ui,
+        Id::unique("sticky-header-play"),
+        disc,
+        if playing {
+            Icon::PauseFilled
+        } else {
+            Icon::PlayFilled
+        },
+        37.0,
+        palette.accent,
+        palette.accent_hover,
+        palette.on_accent,
+        &crate::i18n::gettext(app.locale, if playing { "Pause" } else { "Play" }),
+    )
+    .clicked();
+    let left = disc.right() + 6.0;
+    let galley = crate::bidi::layout(
+        ui.painter(),
+        &name,
+        theme::bold(17.0),
+        palette.text,
+        (bar.right() - left - 12.0).max(1.0),
+        1,
+        Some('…'),
+    );
+    let line = Rect::from_min_max(
+        egui::pos2(left, bar.center().y - galley.size().y / 2.0),
+        egui::pos2(bar.right() - 12.0, bar.center().y + galley.size().y / 2.0),
+    );
+    ui.painter()
+        .galley(crate::bidi::galley_pos(line, &galley), galley, palette.text);
+    if clicked {
+        app.actions.push(if here {
+            Action::TogglePlay
+        } else {
+            Action::PlayContext {
+                uri,
+                offset_uri: None,
+                offset_index: None,
+            }
+        });
+    }
 }
 
 /// Where the "Why?" link of the slow-app banner leads.

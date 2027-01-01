@@ -1835,6 +1835,10 @@ pub fn apply_flags(app: &mut App, page: Option<&str>, show: Option<&str>) {
                 app.actions.push(Action::Next);
             }
             // Use the built-in skin for deterministic screenshots.
+            "spotify-mini" => {
+                app.settings.winamp_window = true;
+                app.settings.spotify_mini = true;
+            }
             "winamp" | "winamp-bars" | "winamp-scope" | "winamp-turkish" | "winamp-japanese" => {
                 app.settings.winamp_window = true;
                 app.settings.skin = None;
@@ -2192,6 +2196,29 @@ mod tests {
         (ctx, app)
     }
 
+    /// Picks `item` in the menu of the library's filter, which shows `shown`.
+    fn pick_library_filter(
+        ctx: &egui::Context,
+        app: &mut App,
+        view: fn(&mut App, &mut egui::Ui),
+        shown: &str,
+        item: &str,
+    ) {
+        let filter = sidebar_text(&view_frame(ctx, app, vec![], view), shown).center();
+        let click = |at| pointer_click(at, egui::PointerButton::Primary);
+        view_frame(ctx, app, click(filter), view);
+        view_frame(ctx, app, vec![], view);
+        let painted = view_frame(ctx, app, vec![], view);
+        let item = painted
+            .iter()
+            .filter(|(text, rect)| text == item && rect.center().y > filter.y + 4.0)
+            .map(|(_, rect)| rect.center())
+            .next()
+            .unwrap_or_else(|| panic!("{item} in the filter menu"));
+        view_frame(ctx, app, click(item), view);
+        view_frame(ctx, app, vec![], view);
+    }
+
     /// #576: the Library heading never runs under the header's buttons. It
     /// shrinks a little for a long translation and gives way entirely in
     /// the narrowest sidebar, but stays where there is room.
@@ -2214,8 +2241,8 @@ mod tests {
                 let (ctx, mut app) = accessible_app("library-heading");
                 app.locale = locale;
                 app.settings.sidebar_width = width;
-                let heading = crate::i18n::gettext(locale, "Library").into_owned();
-                let search = crate::i18n::gettext(locale, "Search Your Library").into_owned();
+                let heading = crate::i18n::gettext(locale, "Your Library").into_owned();
+                let search = crate::i18n::gettext(locale, "Create").into_owned();
                 let mut last = None;
                 for _ in 0..2 {
                     let mut output = ctx.run_ui(
@@ -2247,7 +2274,7 @@ mod tests {
                     .iter()
                     .find(|(_, node)| node.label() == Some(search.as_str()))
                     .and_then(|(_, node)| node.bounds())
-                    .expect("the Search Your Library button");
+                    .expect("the Create button");
                 if let Some(label) = label {
                     assert!(
                         f64::from(label.right()) <= button.x0,
@@ -2834,55 +2861,30 @@ mod tests {
     /// visible, and confirm switching shelves preserves the remembered choice.
     #[test]
     fn by_you_sidebar_filter_can_be_toggled_and_survives_shelf_switches() {
-        use egui::accesskit::{Action as AccessibleAction, Role};
+        use egui::accesskit::Role;
         let (ctx, mut app) = accessible_app("by-you");
         app.settings.art_expanded = false;
         accessible_frame(&ctx, &mut app, vec![]);
         let tree = accessible_frame(&ctx, &mut app, vec![]);
         accessible_node(&tree, "Discover Weekly", Role::Button);
-        let by_you = accessible_node(&tree, "By You", Role::Button);
-        accessible_frame(
-            &ctx,
-            &mut app,
-            vec![accessible_action(by_you, AccessibleAction::Click, None)],
-        );
+        let view = App::frame_ui;
+        pick_library_filter(&ctx, &mut app, view, "Playlists", "By You");
         assert!(app.settings.library_by_you);
         let tree = accessible_frame(&ctx, &mut app, vec![]);
         accessible_node(&tree, "Liked Songs", Role::Button);
         accessible_node(&tree, "Late night focus", Role::Button);
-        assert!(
-            !tree
-                .nodes
+        let library_row = |tree: &egui::accesskit::TreeUpdate| {
+            tree.nodes
                 .iter()
                 .any(|(_, node)| node.label() == Some("Discover Weekly"))
-        );
-        let albums = accessible_node(&tree, "Albums", Role::Button);
-        accessible_frame(
-            &ctx,
-            &mut app,
-            vec![accessible_action(albums, AccessibleAction::Click, None)],
-        );
+        };
+        assert!(!library_row(&tree));
+        pick_library_filter(&ctx, &mut app, view, "Playlists", "Albums");
         let tree = accessible_frame(&ctx, &mut app, vec![]);
-        assert!(
-            !tree
-                .nodes
-                .iter()
-                .any(|(_, node)| node.label() == Some("By You"))
-        );
-        let playlists = accessible_node(&tree, "Playlists", Role::Button);
-        accessible_frame(
-            &ctx,
-            &mut app,
-            vec![accessible_action(playlists, AccessibleAction::Click, None)],
-        );
-        let tree = accessible_frame(&ctx, &mut app, vec![]);
-        let by_you = accessible_node(&tree, "By You", Role::Button);
+        accessible_node(&tree, "Albums", Role::Button);
+        pick_library_filter(&ctx, &mut app, view, "Albums", "Playlists");
         assert!(app.settings.library_by_you);
-        accessible_frame(
-            &ctx,
-            &mut app,
-            vec![accessible_action(by_you, AccessibleAction::Click, None)],
-        );
+        pick_library_filter(&ctx, &mut app, view, "Playlists", "By You");
         assert!(!app.settings.library_by_you);
         let tree = accessible_frame(&ctx, &mut app, vec![]);
         accessible_node(&tree, "Discover Weekly", Role::Button);
@@ -2900,10 +2902,13 @@ mod tests {
             accessible_frame(&ctx, &mut app, vec![]);
             let tree = accessible_frame(&ctx, &mut app, vec![]);
             let home = accessible_node(&tree, &gettext(locale, "Home"), Role::Button);
-            let search = accessible_node(&tree, &gettext(locale, "Search"), Role::Button);
-            accessible_node(&tree, &gettext(locale, "Create a playlist"), Role::Button);
-            accessible_node(&tree, &gettext(locale, "Albums"), Role::Button);
-            accessible_node(&tree, &gettext(locale, "Artists"), Role::Button);
+            let search = accessible_node(
+                &tree,
+                &gettext(locale, "What do you want to play?"),
+                Role::TextInput,
+            );
+            accessible_node(&tree, &gettext(locale, "Create"), Role::Button);
+            accessible_node(&tree, &gettext(locale, "Playlists"), Role::Button);
             let liked = accessible_node(&tree, &gettext(locale, "Liked Songs"), Role::Button);
             accessible_frame(
                 &ctx,
@@ -3862,18 +3867,8 @@ mod tests {
         let view = crate::ui::sidebar::show;
         view_frame(&ctx, &mut app, vec![], view);
         let painted = view_frame(&ctx, &mut app, vec![], view);
-        let chip = painted
-            .iter()
-            .find(|(text, _)| text == "Podcasts")
-            .unwrap()
-            .1
-            .center();
-        view_frame(
-            &ctx,
-            &mut app,
-            pointer_click(chip, egui::PointerButton::Primary),
-            view,
-        );
+        assert!(!painted.iter().any(|(text, _)| text == "Podcasts"));
+        pick_library_filter(&ctx, &mut app, view, "Playlists", "Podcasts");
         let shows: Vec<(String, String)> = app
             .library
             .shows
@@ -4324,19 +4319,7 @@ mod tests {
             app.library.artists.after = Some("next".into());
             app.library.shows.next_offset = Some(50);
             view_frame(&ctx, &mut app, vec![], view);
-            let painted = view_frame(&ctx, &mut app, vec![], view);
-            let position = painted
-                .iter()
-                .find(|(text, _)| text == label)
-                .unwrap()
-                .1
-                .center();
-            view_frame(
-                &ctx,
-                &mut app,
-                pointer_click(position, egui::PointerButton::Primary),
-                view,
-            );
+            pick_library_filter(&ctx, &mut app, view, "Playlists", label);
             app.actions.clear();
             view_frame(&ctx, &mut app, vec![], view);
             assert!(
@@ -7303,7 +7286,7 @@ mod tests {
         // #given the dated demo playlist
         let (painted, _) = render("dated-mix", None);
         assert!(
-            left_of(&painted, "DATE ADDED").is_some(),
+            left_of(&painted, "Date added").is_some(),
             "a dated playlist has the column"
         );
 
@@ -7311,8 +7294,8 @@ mod tests {
         let (painted, first_album) = render("undated-mix", Some("undated-mix"));
 
         // #then there is no column, and the album names line up with their heading
-        assert_eq!(left_of(&painted, "DATE ADDED"), None);
-        let heading = left_of(&painted, "ALBUM").expect("the album heading");
+        assert_eq!(left_of(&painted, "Date added"), None);
+        let heading = left_of(&painted, "Album").expect("the album heading");
         let album = left_of(&painted, &first_album).expect("the first song's album");
         assert!(
             (heading - album).abs() < 1.0,
@@ -7642,7 +7625,7 @@ mod tests {
             // The play disc is the bar's only circle this large.
             fn discs(shape: &egui::epaint::Shape, found: &mut Vec<egui::Color32>) {
                 match shape {
-                    egui::epaint::Shape::Circle(circle) if circle.radius > 17.0 => {
+                    egui::epaint::Shape::Circle(circle) if circle.radius > 11.0 => {
                         found.push(circle.fill);
                     }
                     egui::epaint::Shape::Vec(shapes) => {
@@ -8011,7 +7994,8 @@ mod tests {
                 .iter()
                 .filter(|(text, rect)| text == name && rect.center().y > picker.y)
                 .map(|(_, rect)| rect.center().y)
-                .next()
+                // The menu is painted last, over the page's own rows.
+                .next_back()
                 .expect("theme menu entry")
         };
         assert!(menu_y("Follow system") < menu_y("Light"));
@@ -8646,9 +8630,9 @@ mod tests {
         let below = text
             .iter()
             .find(|(text, _)| text == section)
-            .unwrap()
-            .1
-            .bottom();
+            .map_or(0.0, |(_, rect)| rect.bottom());
+        // Quick access has no heading above it.
+        assert!(section.is_empty() || below > 0.0, "{section} is drawn");
         let pos = text
             .iter()
             .find(|(text, rect)| text == title && rect.top() >= below)
@@ -8930,13 +8914,13 @@ mod tests {
     fn home_cards_open_item_menus() {
         for (section, title, uri, labels) in [
             (
-                crate::util::greeting(crate::i18n::Locale::English),
+                String::new(),
                 playlist(1).name,
                 playlist(1).uri,
                 vec!["Edit details", "Delete"],
             ),
             (
-                crate::util::greeting(crate::i18n::Locale::English),
+                String::new(),
                 playlist(0).name,
                 playlist(0).uri,
                 vec!["Remove from Your Library"],
@@ -14770,12 +14754,16 @@ mod tests {
                     let library = rect("sidebar");
                     let player = rect("player-bar");
                     assert_eq!(side.top(), library.top(), "{panel} at {width} in {theme}");
-                    assert_eq!(side.top(), 0.0, "{panel} must start at the window top");
+                    assert_eq!(
+                        side.top(),
+                        crate::theme::top_bar_height(),
+                        "{panel} must start under the top bar"
+                    );
                     assert_eq!(side.bottom(), player.top());
                     let search = ctx
                         .read_response(egui::Id::unique("global-search"))
                         .unwrap();
-                    assert!(side.top() < search.rect.top());
+                    assert!(search.rect.bottom() <= side.top());
                 }
             }
             app.backend.shutdown();
@@ -15110,8 +15098,9 @@ mod tests {
         // sits between two whole notches is never where it can be clicked.
         let mut step: f32 = 1.0;
         // Below the bar, which a Mac's window buttons make taller.
-        let top =
-            f64::from(crate::theme::top_bar_height() + crate::theme::titlebar_inset(&ctx)) + 4.0;
+        let top = f64::from(crate::theme::top_bar_height() + crate::theme::titlebar_inset(&ctx))
+            + f64::from(crate::ui::STICKY_ROWS)
+            + 4.0;
         for _ in 0..20 {
             let (offset, tree) = draw(&mut app, Vec::new());
             let Some(bounds) = chip_bounds(&tree) else {

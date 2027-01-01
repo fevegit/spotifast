@@ -256,17 +256,35 @@ fn status_detail(status: Option<fastframe_theme::Status>, locale: Locale) -> Cow
 
 pub const RADIUS: u8 = 8;
 pub const RADIUS_SMALL: u8 = 4;
-pub const ROW_HEIGHT: f32 = 56.0;
-pub const COMPACT_ROW_HEIGHT: f32 = 48.0;
+pub const ROW_HEIGHT: f32 = 43.0;
+pub const COMPACT_ROW_HEIGHT: f32 = 43.0;
 /// The compact track list: one line, no cover.
 pub const THIN_ROW_HEIGHT: f32 = 36.0;
-pub const PLAYER_BAR_HEIGHT: f32 = 66.0;
+pub const PLAYER_BAR_HEIGHT: f32 = 67.0;
 /// The narrowest either right-hand panel goes. The queue and the lyrics
 /// take the same edge and swap places there, so a width that suits one
 /// has to suit the other, or the window would jump on the swap.
 pub const SIDE_PANEL_MIN_WIDTH: f32 = 280.0;
 pub const TOP_BAR_HEIGHT: f32 = 56.0;
-pub const CUSTOM_TOP_BAR_HEIGHT: f32 = 42.0;
+pub const CUSTOM_TOP_BAR_HEIGHT: f32 = 49.0;
+/// The space between the library, the page and the panel beside it, half of
+/// it on each side, and the radius of their corners.
+pub const PANEL_GAP: i8 = 6;
+pub const PANEL_RADIUS: u8 = 6;
+
+/// The frame of a panel beside the page: rounded, on the window's backdrop.
+pub fn panel_frame(palette: &Palette, left_edge: bool) -> egui::Frame {
+    let half = PANEL_GAP / 2;
+    egui::Frame::new()
+        .fill(palette.panel)
+        .corner_radius(PANEL_RADIUS)
+        .outer_margin(egui::Margin {
+            left: if left_edge { PANEL_GAP } else { half },
+            right: if left_edge { half } else { PANEL_GAP },
+            top: 0,
+            bottom: 0,
+        })
+}
 
 /// Keep the custom Windows header close to its 36-point caption controls.
 /// Linux's custom title bar keeps the ordinary height.
@@ -550,6 +568,7 @@ fastframe_icons::icons! {
         ArrowRight => "arrow-right",
         AudioLines => "audio-lines",
         BadgeCheck => "badge-check",
+        BadgeCheckFilled => "badge-check-filled",
         Bookmark => "bookmark",
         BookmarkFilled => "bookmark-filled",
         Car => "car",
@@ -561,6 +580,7 @@ fastframe_icons::icons! {
         ChevronUp => lucide "chevron-up",
         CircleAlert => lucide "circle-alert",
         CircleCheck => lucide "circle-check",
+        CircleCheckFilled => "circle-check-filled",
         CirclePlay => "circle-play",
         CirclePlus => "circle-plus",
         CircleX => lucide "circle-x",
@@ -580,6 +600,7 @@ fastframe_icons::icons! {
         Heart => "heart",
         HeartFilled => "heart-filled",
         House => "house",
+        HouseFilled => "house-filled",
         Info => lucide "info",
         Laptop => "laptop",
         Library => "library",
@@ -592,7 +613,11 @@ fastframe_icons::icons! {
         Loader => "loader-circle",
         Lock => lucide "lock",
         LogOut => lucide "log-out",
+        List => "list",
+        Maximize => "maximize",
+        MaximizeDiagonal => "maximize-2",
         Mic => lucide "mic",
+        MicVocal => "mic-vocal",
         Minus => lucide "minus",
         Monitor => lucide "monitor",
         Moon => lucide "moon",
@@ -602,11 +627,13 @@ fastframe_icons::icons! {
         PanelLeft => lucide "panel-left",
         PictureInPicture => "picture-in-picture",
         Pin => lucide "pin",
+        PinFilled => "pin-filled",
         PinOff => lucide "pin-off",
         Pencil => lucide "pencil",
         Play => lucide "play",
         PlayFilled => "play-filled",
         Plus => lucide "plus",
+        QueueLines => "queue-lines",
         Radio => "radio",
         Refresh => lucide "refresh-cw",
         Repeat => "repeat",
@@ -620,6 +647,7 @@ fastframe_icons::icons! {
         SkipForward => "skip-forward",
         SkipForwardFilled => "skip-forward-filled",
         Smartphone => lucide "smartphone",
+        SpeakerConnect => "speaker-connect",
         Sparkles => "sparkles",
         Speaker => "speaker",
         Square => "square",
@@ -1311,7 +1339,7 @@ fn link_with_sense(
 }
 
 pub fn section_title(ui: &mut egui::Ui, palette: &Palette, label: &str) -> Response {
-    text(ui, label, bold(17.0), palette.text)
+    text(ui, label, bold(16.0), palette.text)
 }
 
 pub fn subtle(ui: &mut egui::Ui, palette: &Palette, label: &str) -> Response {

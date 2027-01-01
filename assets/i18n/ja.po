@@ -4418,3 +4418,41 @@ msgstr ""
 
 #~ msgid "min"
 #~ msgstr "分"
+
+msgid "Your Library"
+msgstr "マイライブラリ"
+
+msgid "About the artist"
+msgstr "アーティストについて"
+
+msgid "Based on {name}"
+msgstr "{name} に基づく"
+
+msgid "Credits"
+msgstr "クレジット"
+
+msgid "Show all"
+msgstr "すべて表示"
+
+msgid "Recents"
+msgstr "最近"
+
+msgctxt "column heading"
+msgid "Title"
+msgstr "タイトル"
+
+msgctxt "column heading"
+msgid "Album"
+msgstr "アルバム"
+
+msgctxt "column heading"
+msgid "Added by"
+msgstr "追加したユーザー"
+
+msgctxt "column heading"
+msgid "Date added"
+msgstr "追加日"
+
+msgctxt "column heading"
+msgid "Plays"
+msgstr "再生回数"

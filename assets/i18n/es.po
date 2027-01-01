@@ -4458,9 +4458,6 @@ msgstr "Tu biblioteca"
 msgid "About the artist"
 msgstr "Acerca del artista"
 
-msgid "Filters"
-msgstr "Filtros"
-
 msgid "Based on {name}"
 msgstr "Basado en {name}"
 
@@ -4472,3 +4469,23 @@ msgstr "Mostrar todo"
 
 msgid "Recents"
 msgstr "Recientes"
+
+msgctxt "column heading"
+msgid "Title"
+msgstr "Título"
+
+msgctxt "column heading"
+msgid "Album"
+msgstr "Álbum"
+
+msgctxt "column heading"
+msgid "Added by"
+msgstr "Añadido por"
+
+msgctxt "column heading"
+msgid "Date added"
+msgstr "Fecha en que se añadió"
+
+msgctxt "column heading"
+msgid "Plays"
+msgstr "Reproducciones"

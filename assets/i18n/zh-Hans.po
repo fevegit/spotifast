@@ -4273,3 +4273,41 @@ msgstr ""
 
 #~ msgid "min"
 #~ msgstr "分钟"
+
+msgid "Your Library"
+msgstr "音乐库"
+
+msgid "About the artist"
+msgstr "关于艺人"
+
+msgid "Based on {name}"
+msgstr "基于 {name}"
+
+msgid "Credits"
+msgstr "制作人员"
+
+msgid "Show all"
+msgstr "显示全部"
+
+msgid "Recents"
+msgstr "最近"
+
+msgctxt "column heading"
+msgid "Title"
+msgstr "标题"
+
+msgctxt "column heading"
+msgid "Album"
+msgstr "专辑"
+
+msgctxt "column heading"
+msgid "Added by"
+msgstr "添加者"
+
+msgctxt "column heading"
+msgid "Date added"
+msgstr "添加日期"
+
+msgctxt "column heading"
+msgid "Plays"
+msgstr "播放次数"

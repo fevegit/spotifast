@@ -4279,3 +4279,41 @@ msgstr ""
 
 #~ msgid "min"
 #~ msgstr "分鐘"
+
+msgid "Your Library"
+msgstr "你的音樂庫"
+
+msgid "About the artist"
+msgstr "關於藝人"
+
+msgid "Based on {name}"
+msgstr "根據 {name}"
+
+msgid "Credits"
+msgstr "製作名單"
+
+msgid "Show all"
+msgstr "顯示全部"
+
+msgid "Recents"
+msgstr "最近"
+
+msgctxt "column heading"
+msgid "Title"
+msgstr "標題"
+
+msgctxt "column heading"
+msgid "Album"
+msgstr "專輯"
+
+msgctxt "column heading"
+msgid "Added by"
+msgstr "新增者"
+
+msgctxt "column heading"
+msgid "Date added"
+msgstr "新增日期"
+
+msgctxt "column heading"
+msgid "Plays"
+msgstr "播放次數"

@@ -4381,3 +4381,41 @@ msgstr ""
 "atau mesin virtual ini tidak menyediakannya. Pasang driver grafis, atau "
 "aktifkan akselerasi GPU untuk mesin virtual. Buka {url} untuk membaca lebih "
 "lanjut?"
+
+msgid "Your Library"
+msgstr "Koleksimu"
+
+msgid "About the artist"
+msgstr "Tentang artis"
+
+msgid "Based on {name}"
+msgstr "Berdasarkan {name}"
+
+msgid "Credits"
+msgstr "Kredit"
+
+msgid "Show all"
+msgstr "Tampilkan semua"
+
+msgid "Recents"
+msgstr "Terbaru"
+
+msgctxt "column heading"
+msgid "Title"
+msgstr "Judul"
+
+msgctxt "column heading"
+msgid "Album"
+msgstr "Album"
+
+msgctxt "column heading"
+msgid "Added by"
+msgstr "Ditambahkan oleh"
+
+msgctxt "column heading"
+msgid "Date added"
+msgstr "Tanggal ditambahkan"
+
+msgctxt "column heading"
+msgid "Plays"
+msgstr "Diputar"

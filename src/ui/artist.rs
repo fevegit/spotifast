@@ -66,6 +66,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui, id: &str) {
                     let limit = if page.show_all_top { items.len() } else { 5 };
                     let show_plays = app.has_play_counts(&artist.uri);
                     let render_top = |ui: &mut egui::Ui, app: &mut App| {
+                        let gap = std::mem::take(&mut ui.spacing_mut().item_spacing.y);
                         for (index, item) in items.iter().take(limit).enumerate() {
                             widgets::track_row(
                                 ui,
@@ -92,6 +93,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui, id: &str) {
                                 },
                             );
                         }
+                        ui.spacing_mut().item_spacing.y = gap;
                     };
                     if !app.network_reachable {
                         ui.add_enabled_ui(false, |ui| {
@@ -848,7 +850,7 @@ fn artist_actions(app: &mut App, ui: &mut egui::Ui, artist: &Artist) {
         if app.play_pending(&artist.uri) {
             theme::circle_spinner(
                 ui,
-                56.0,
+                43.0,
                 palette.accent,
                 palette.on_accent,
                 &gettext(locale, "Starting…"),
@@ -856,7 +858,7 @@ fn artist_actions(app: &mut App, ui: &mut egui::Ui, artist: &Artist) {
         } else if theme::circle_button(
             ui,
             Icon::PlayFilled,
-            56.0,
+            43.0,
             palette.accent,
             palette.accent_hover,
             palette.on_accent,

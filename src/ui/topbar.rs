@@ -42,9 +42,15 @@ const SEARCH_MIN: f32 = 80.0;
 const RIGHT_CONTROLS_WIDTH: f32 =
     super::widgets::PAGE_PADDING + AVATAR_SIZE + 4.0 + 3.0 * ICON_BUTTON_SIZE + 3.0 * ITEM_SPACING;
 
-/// What precedes the field until the bar has drawn once: the page padding,
-/// the back and forward buttons and the gaps after them.
-const LEAD_GUESS: f32 = super::widgets::PAGE_PADDING + 2.0 * 32.0 + 3.0 * ITEM_SPACING + 8.0;
+/// The room before Back, and the side of Back and Forward.
+const LEAD_PADDING: f32 = 20.0;
+const NAV_BUTTON: f32 = 28.0;
+const HOME_BUTTON: f32 = 37.0;
+const HOME_GAP: f32 = 5.0;
+const SEARCH_WIDTH: f32 = 361.0;
+/// What precedes the field until the bar has drawn once: the padding, the
+/// back and forward buttons and the gaps after them.
+const LEAD_GUESS: f32 = LEAD_PADDING + 2.0 * NAV_BUTTON + 2.0 * ITEM_SPACING + 8.0;
 /// A badge collapsed to its icon: a square as tall as its 12.5 pt label.
 const BADGE_CHIP: f32 = 15.0 + BADGE_PADDING_Y;
 
@@ -227,7 +233,7 @@ fn nav_button(
     tooltip: &str,
 ) -> egui::Response {
     let (rect, response) = ui.allocate_exact_size(
-        Vec2::splat(32.0),
+        Vec2::splat(NAV_BUTTON),
         if enabled {
             Sense::click()
         } else {
@@ -241,7 +247,8 @@ fn nav_button(
         } else {
             egui::Color32::from_black_alpha(20)
         };
-        ui.painter().circle_filled(rect.center(), 16.0, fill);
+        ui.painter()
+            .circle_filled(rect.center(), NAV_BUTTON / 2.0, fill);
         let color = if !enabled {
             palette.dim
         } else if response.hovered() || response.has_focus() {
@@ -299,7 +306,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         vec2(width, content_height - top_padding),
         Layout::left_to_right(Align::Center),
         |ui| {
-            ui.add_space(super::widgets::PAGE_PADDING);
+            ui.add_space(LEAD_PADDING);
             ui.spacing_mut().item_spacing.x = ITEM_SPACING;
             if !app.settings.sidebar_visible {
                 if nav_button(
@@ -341,13 +348,25 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 app.actions.push(Action::Forward);
             }
             // Keep Home and search centred on the full window when space permits.
-            let group_width = 36.0 + ITEM_SPACING + 360.0;
+            let group_width = HOME_BUTTON + HOME_GAP + SEARCH_WIDTH;
             let target_left = ui.max_rect().center().x - group_width / 2.0;
-            ui.add_space((target_left - ui.cursor().min.x).max(0.0));
+            // What the bar needs before the field, without that centring.
+            let lead = ui.cursor().min.x - ui.max_rect().left() + HOME_BUTTON + HOME_GAP;
+            let spare = ui.available_width()
+                - window_controls.topbar_width
+                - group_width
+                - RIGHT_CONTROLS_WIDTH
+                - ITEM_SPACING;
+            ui.add_space((target_left - ui.cursor().min.x).min(spare).max(0.0));
+            ui.spacing_mut().item_spacing.x = HOME_GAP;
             if theme::circle_button(
                 ui,
-                Icon::House,
-                36.0,
+                if matches!(app.page(), Page::Home) {
+                    Icon::HouseFilled
+                } else {
+                    Icon::House
+                },
+                HOME_BUTTON,
                 palette.surface,
                 palette.surface_hover,
                 palette.text,
@@ -357,7 +376,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             {
                 app.actions.push(Action::Open(Page::Home));
             }
-            ui.add_space(8.0);
+            ui.spacing_mut().item_spacing.x = ITEM_SPACING;
 
             // The badges sit at the right end but grow with their text, so
             // measure them here, before the search field takes its share.
@@ -424,7 +443,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             // What sits before the field: the page padding, the navigation
             // buttons, and any window buttons. The panels beside the page
             // keep room for it (`least_width`).
-            let lead = width - ui.available_width() + window_controls.topbar_width;
+            let lead = lead + window_controls.topbar_width;
             ui.ctx().data_mut(|data| data.insert_temp(lead_id(), lead));
             let button = ICON_BUTTON_SIZE + ITEM_SPACING;
             let widths = YIELDING.map(|control| match control {
@@ -454,7 +473,13 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 }
             };
             let badge_width = device_width(fit.labels) + update_width(fit.labels);
-            let search_width = (search_room - controls - badge_width).clamp(0.0, 360.0);
+            // A control that gave way leaves its room to the field, and the gap
+            // after the field is the field's own to keep.
+            let search_width = if dropped > 0 {
+                fit.search.min(SEARCH_WIDTH)
+            } else {
+                (search_room - ITEM_SPACING - controls - badge_width).clamp(0.0, SEARCH_WIDTH)
+            };
             let id = egui::Id::unique("global-search");
             let before = app.search.query.clone();
             if app.search.focus_requested {

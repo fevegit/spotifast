@@ -455,6 +455,7 @@ fn songs(app: &mut App, ui: &mut egui::Ui, results: &SearchResults, limit: usize
         .cloned()
         .map(PlayableItem::Track)
         .collect();
+    let gap = std::mem::take(&mut ui.spacing_mut().item_spacing.y);
     for (index, item) in items.iter().take(limit).enumerate() {
         // A search result plays on its own, and Spotify continues with what
         // follows it (autoplay), as the Spotify apps do; the other results are
@@ -485,6 +486,7 @@ fn songs(app: &mut App, ui: &mut egui::Ui, results: &SearchResults, limit: usize
             },
         );
     }
+    ui.spacing_mut().item_spacing.y = gap;
 }
 
 fn artist_card(app: &mut App, ui: &mut egui::Ui, artist: &Artist) {

@@ -16,11 +16,48 @@ use fastframe_ui::{MenuItem, MenuUi};
 
 use super::line::{Flow, Line};
 
-pub const CARD_WIDTH: f32 = 148.0;
-/// The cover inside a card, within its 12 point padding.
-pub const CARD_ART: f32 = CARD_WIDTH - 16.0;
-pub const CARD_GAP: f32 = 4.0;
-pub const PAGE_PADDING: f32 = 24.0;
+pub const CARD_WIDTH: f32 = 149.0;
+/// The room a card's hover fill takes around its cover.
+const CARD_PAD: f32 = 9.0;
+/// The cover inside a card, within its padding.
+pub const CARD_ART: f32 = CARD_WIDTH - 2.0 * CARD_PAD;
+pub const CARD_GAP: f32 = 0.0;
+pub const PAGE_PADDING: f32 = 30.0;
+const CARD_TITLE_GAP: f32 = 8.0;
+const CARD_SUBTITLE_GAP: f32 = 2.0;
+const CARD_BOTTOM_PAD: f32 = 8.0;
+
+fn card_fonts() -> (egui::FontId, egui::FontId) {
+    (theme::semibold(12.0), theme::regular(11.0))
+}
+
+/// Paints `color` outside the rounded corners of `rect`, over content that
+/// scrolls or washes square to its edges.
+pub fn mask_corners(ui: &Ui, rect: Rect, radius: f32, color: Color32) {
+    const STEPS: u32 = 6;
+    let mut mesh = egui::Mesh::default();
+    for (corner, turn) in [
+        (rect.left_top(), vec2(1.0, 1.0)),
+        (rect.right_top(), vec2(-1.0, 1.0)),
+        (rect.left_bottom(), vec2(1.0, -1.0)),
+        (rect.right_bottom(), vec2(-1.0, -1.0)),
+    ] {
+        let center = corner + turn * radius;
+        let first = mesh.vertices.len() as u32;
+        mesh.colored_vertex(corner, color);
+        for step in 0..=STEPS {
+            let angle = std::f32::consts::FRAC_PI_2 * step as f32 / STEPS as f32;
+            mesh.colored_vertex(
+                center - vec2(angle.cos() * turn.x, angle.sin() * turn.y) * radius,
+                color,
+            );
+        }
+        for step in 0..STEPS {
+            mesh.add_triangle(first, first + step + 1, first + step + 2);
+        }
+    }
+    ui.painter().add(mesh);
+}
 
 /// Draws an image (or a placeholder) in a square.
 pub fn cover(
@@ -550,7 +587,7 @@ fn rows_ahead(
 
 /// The side of a song row's cover.
 fn row_cover_size(compact: bool) -> f32 {
-    if compact { 36.0 } else { 40.0 }
+    if compact { 36.0 } else { COVER_SIZE }
 }
 
 /// A wrapping grid of cards, laid out row by row so only visible cards are
@@ -1891,19 +1928,29 @@ fn plays_fit(width: f32) -> bool {
     width > 560.0
 }
 
+/// The number column's width, in rows and in the header alike. Without a
+/// cover beside it the column itself keeps the number clear of the title.
+pub(crate) fn number_width(show_cover: bool) -> f32 {
+    if show_cover { 26.0 } else { 38.0 }
+}
+
 fn columns(width: f32, row: &TrackRow<'_>) -> Columns {
     let extra_wide = width > 920.0;
     let wide = width > 760.0;
     let medium = width > 560.0;
     Columns {
-        number: if row.compact { 0.0 } else { 44.0 },
+        number: if row.compact {
+            0.0
+        } else {
+            number_width(row.show_cover)
+        },
         cover: if row.show_cover {
-            if row.compact { 44.0 } else { 52.0 }
+            if row.compact { 44.0 } else { 40.0 }
         } else {
             0.0
         },
         album: if row.show_album && medium {
-            (width * 0.28).clamp(140.0, 360.0)
+            (width * 0.22).clamp(140.0, 360.0)
         } else {
             0.0
         },
@@ -2391,7 +2438,7 @@ pub(crate) fn number_cell(
             cell.center(),
             egui::Align2::CENTER_CENTER,
             label,
-            theme::regular(14.0),
+            theme::regular(12.0),
             color,
         );
     }
@@ -2401,7 +2448,7 @@ pub(crate) fn number_cell(
 /// (`play`) the cover carries the play control: hover shows it, a click
 /// uses it, and what plays shows there.
 /// A song row's cover, in points.
-pub(crate) const COVER_SIZE: f32 = 40.0;
+pub(crate) const COVER_SIZE: f32 = 30.0;
 
 pub(crate) fn cover_cell(
     ui: &mut Ui,
@@ -2561,7 +2608,7 @@ pub(crate) fn title_cell(
         // A column, top down from `title_rect`'s top and its padding, of two
         // `ui.horizontal` lines one point apart, each at least 16 points tall.
         let width = title_rect.width();
-        let vertical_pad = ((row_height - 37.0) / 2.0).max(4.0);
+        let vertical_pad = ((row_height - 33.0) / 2.0).max(4.0);
         let line_rect = |top: f32| {
             let column = Rect::from_min_max(
                 pos2(title_rect.left(), top),
@@ -2578,7 +2625,7 @@ pub(crate) fn title_cell(
         let top = title_rect.top() + vertical_pad.round_ui();
         let mut line = Line::new(ui, id.with(0), line_rect(top), 6.0);
         line.set_max_width(width);
-        line.text(row.item.name(), theme::medium(14.5), title_color);
+        line.text(row.item.name(), theme::medium(12.0), title_color);
         let top = line.bottom() + 1.0;
         let mut line = Line::new(ui, id.with(1), line_rect(top), 6.0);
         line.set_max_width(width);
@@ -2591,7 +2638,7 @@ pub(crate) fn title_cell(
                     &mut line,
                     app,
                     &track.artists,
-                    theme::regular(12.5),
+                    theme::regular(11.0),
                     subtitle_color,
                 );
                 if let Some(added) = added {
@@ -2605,7 +2652,7 @@ pub(crate) fn title_cell(
                     .map(|show| show.name.clone())
                     .unwrap_or_default();
                 let show_id = episode.show.as_ref().map(|show| show.id.clone());
-                let response = line.link(&subtitle, theme::regular(12.5), subtitle_color);
+                let response = line.link(&subtitle, theme::regular(11.0), subtitle_color);
                 if response.clicked()
                     && let Some(id) = show_id
                 {
@@ -2669,7 +2716,7 @@ fn album_link(
     } else {
         palette.secondary
     };
-    let response = ui.draggable_link(&album.name, theme::regular(13.0), subtitle_color);
+    let response = ui.draggable_link(&album.name, theme::regular(11.5), subtitle_color);
     if response.clicked() && !album.id.is_empty() {
         app.actions
             .push(Action::Open(Page::Album(album.id.clone())));
@@ -2722,7 +2769,7 @@ pub(crate) fn added_cell(ui: &Ui, app: &App, row: &TrackRow<'_>, cell: Rect) {
             pos2(cell.left(), cell.center().y),
             egui::Align2::LEFT_CENTER,
             &label,
-            theme::regular(13.0),
+            theme::regular(11.0),
             app.palette.secondary,
         );
         // Relative labels cross a boundary while the table is idle, so
@@ -2740,7 +2787,7 @@ pub(crate) fn plays_cell(ui: &Ui, app: &App, row: &TrackRow<'_>, cell: Rect) {
             pos2(cell.left(), cell.center().y),
             egui::Align2::LEFT_CENTER,
             util::format_count(*plays),
-            theme::regular(13.0),
+            theme::regular(11.5),
             app.palette.secondary,
         );
     }
@@ -2830,14 +2877,14 @@ fn heart_look(app: &App, saved: Option<bool>) -> (Icon, Color32, Color32, std::r
     // A liked heart stays green under the pointer.
     if saved == Some(true) {
         (
-            Icon::HeartFilled,
+            Icon::CircleCheckFilled,
             palette.accent,
             palette.accent_hover,
             row_button_name(app.locale, "Remove from Liked Songs"),
         )
     } else {
         (
-            Icon::Heart,
+            Icon::CirclePlus,
             palette.secondary,
             palette.text,
             row_button_name(app.locale, "Save to Liked Songs"),
@@ -2851,7 +2898,7 @@ pub(crate) fn duration_cell(ui: &Ui, palette: &Palette, row: &TrackRow<'_>, cell
         pos2(cell.right() - 6.0, cell.center().y),
         egui::Align2::RIGHT_CENTER,
         util::format_duration_ms(row.item.duration_ms()),
-        theme::regular(13.0),
+        theme::regular(11.5),
         palette.secondary,
     );
 }
@@ -3138,14 +3185,14 @@ pub fn drag_ghost(ctx: &egui::Context, palette: &Palette, locale: Locale) {
 }
 
 pub(crate) fn explicit_badge(line: &mut Line<'_>, palette: &Palette) {
-    let rect = line.square(15.0);
+    let rect = line.square(11.0);
     let painter = line.ui().painter();
     painter.rect_filled(rect, CornerRadius::same(2), palette.secondary);
     painter.text(
         rect.center(),
         egui::Align2::CENTER_CENTER,
         "E",
-        theme::bold(9.5),
+        theme::bold(8.0),
         palette.window,
     );
 }
@@ -3210,20 +3257,20 @@ impl CardCover {
 
 /// Fixed height of a [`card`] row for virtualised grids.
 pub fn card_row_height(ui: &mut Ui) -> f32 {
-    const PAD: f32 = 12.0;
-    const TITLE_GAP: f32 = 8.0;
-    const SUBTITLE_GAP: f32 = 2.0;
-    const BOTTOM_PAD: f32 = 8.0;
-    let image_size = CARD_ART;
-    let title_font = theme::semibold(13.0);
-    let subtitle_font = theme::regular(11.5);
+    let (title_font, subtitle_font) = card_fonts();
     let (title_row, subtitle_row) = ui.fonts_mut(|fonts| {
         (
             fonts.row_height(&title_font),
             fonts.row_height(&subtitle_font),
         )
     });
-    PAD + image_size + TITLE_GAP + title_row + SUBTITLE_GAP + 2.0 * subtitle_row + BOTTOM_PAD
+    CARD_PAD
+        + CARD_ART
+        + CARD_TITLE_GAP
+        + title_row
+        + CARD_SUBTITLE_GAP
+        + 2.0 * subtitle_row
+        + CARD_BOTTOM_PAD
 }
 
 /// A cover-and-title card for grids and shelves.
@@ -3241,14 +3288,13 @@ pub fn card(
         playing,
     } = cover;
     let palette = app.palette;
-    const PAD: f32 = 8.0;
-    const TITLE_GAP: f32 = 10.0;
-    const SUBTITLE_GAP: f32 = 2.0;
-    const BOTTOM_PAD: f32 = 8.0;
+    const PAD: f32 = CARD_PAD;
+    const TITLE_GAP: f32 = CARD_TITLE_GAP;
+    const SUBTITLE_GAP: f32 = CARD_SUBTITLE_GAP;
+    const BOTTOM_PAD: f32 = CARD_BOTTOM_PAD;
     let image_size = CARD_ART;
     let text_width = image_size;
-    let title_font = theme::semibold(14.0);
-    let subtitle_font = theme::regular(12.5);
+    let (title_font, subtitle_font) = card_fonts();
     // Every card reserves the title row and two subtitle rows, whatever its
     // own subtitle needs: a two-line subtitle then sits inside the hover
     // background, and a shelf that mixes one- and two-line subtitles keeps
@@ -3286,7 +3332,7 @@ pub fn card(
             );
         }
         let image_rect = Rect::from_min_size(rect.min + vec2(PAD, PAD), Vec2::splat(image_size));
-        let radius = if circular { image_size / 2.0 } else { 6.0 };
+        let radius = if circular { image_size / 2.0 } else { 4.0 };
         paint_shadow(ui, &palette, image_rect, radius);
         paint_cover(
             ui,
@@ -3438,12 +3484,18 @@ fn shelf_cards(
     id: &str,
     add_contents: impl FnOnce(&mut Ui),
 ) {
-    ui.add_space(4.0);
     let shelf_id = ui.make_persistent_id(("shelf", id));
     let page_key = shelf_id.with("page");
     let paged = ui.ctx().data_mut(|data| data.remove_temp::<f32>(page_key));
+    // A card's padding hangs out of the page's margin, so its cover lines up
+    // with the title, and the row runs on to the panel's edge.
+    let page = ui.available_rect_before_wrap();
+    let mut bleed = page;
+    bleed.min.x -= CARD_PAD;
+    bleed.max.x += PAGE_PADDING;
+    let mut row = ui.new_child(UiBuilder::new().id_salt(("shelf-row", id)).max_rect(bleed));
     let shelf = crate::autoscroll::show(
-        ui,
+        &mut row,
         id,
         egui::ScrollArea::horizontal()
             .auto_shrink([false, true])
@@ -3461,13 +3513,29 @@ fn shelf_cards(
             });
         },
     );
+    ui.advance_cursor_after_rect(Rect::from_min_size(
+        page.min,
+        vec2(page.width(), row.min_rect().height()),
+    ));
     let mut view = shelf.inner_rect;
     // The available height can be taller than a card or shrink to almost
     // nothing at the foot of the page. Clip the arrows with the cards
     // without moving them as the page scrolls.
     view.max.y = view.top() + shelf.content_size.y;
     let end = shelf.content_size.x - view.width();
-    // At rest nothing covers the cards.
+    // The last card fades into the panel while more lie beyond it.
+    if palette.dark && end > 1.0 && shelf.state.clamped_offset().x < end - 1.0 {
+        let fade = Rect::from_min_max(pos2(view.right() - 48.0, view.top()), view.max);
+        let clear = palette.window.gamma_multiply(0.0);
+        let mut mesh = egui::Mesh::default();
+        mesh.colored_vertex(fade.left_top(), clear);
+        mesh.colored_vertex(fade.right_top(), palette.window);
+        mesh.colored_vertex(fade.left_bottom(), clear);
+        mesh.colored_vertex(fade.right_bottom(), palette.window);
+        mesh.add_triangle(0, 1, 2);
+        mesh.add_triangle(1, 2, 3);
+        ui.painter().add(mesh);
+    }
     if end > 1.0 && (ui.rect_contains_pointer(view) || keyboard_within(ui, view)) {
         let offset = shelf.state.clamped_offset().x;
         // Centre on the complete card, including its title and subtitle.
@@ -3476,16 +3544,16 @@ fn shelf_cards(
         let arrows = [
             (
                 Icon::ChevronLeft,
-                -view.width(),
+                -page.width(),
                 offset > 1.0,
-                view.left() + reach,
+                page.left() + reach,
                 gettext(locale, "Scroll left"),
             ),
             (
                 Icon::ChevronRight,
-                view.width(),
+                page.width(),
                 offset < end - 1.0,
-                view.right() - reach,
+                page.right() - reach,
                 gettext(locale, "Scroll right"),
             ),
         ];
@@ -3835,9 +3903,9 @@ pub fn thin_slider_at(
             || response.has_focus()
             || response.dragged()
             || dragging_value.is_some();
-        let bar = Rect::from_center_size(rect.center(), vec2(rect.width(), 4.0));
+        let bar = Rect::from_center_size(rect.center(), vec2(rect.width(), 3.0));
         let track_color = if palette.dark {
-            Color32::from_white_alpha(50)
+            Color32::from_rgb(77, 77, 77)
         } else {
             Color32::from_black_alpha(40)
         };
@@ -3850,7 +3918,7 @@ pub fn thin_slider_at(
         ui.painter().rect_filled(filled, 2.0, fill);
         if active {
             ui.painter()
-                .circle_filled(pos2(filled.right(), bar.center().y), 6.0, palette.text);
+                .circle_filled(pos2(filled.right(), bar.center().y), 4.5, palette.text);
         }
     }
     event
@@ -4029,7 +4097,7 @@ pub fn search_field(
     hint: &str,
     width: f32,
 ) -> egui::Response {
-    let height = 34.0;
+    let height = 36.0;
     let (rect, _) = ui.allocate_exact_size(vec2(width, height), Sense::hover());
     let has_focus = ui.memory(|memory| memory.has_focus(id));
     let fill = if has_focus {
@@ -4068,7 +4136,7 @@ pub fn search_field(
             .painter()
             .layout_job(egui::text::LayoutJob::simple_singleline(
                 buffer.as_str().to_owned(),
-                theme::regular(14.0),
+                theme::regular(13.0),
                 text_color,
             ));
         crate::bidi::reorder(&mut galley);
@@ -4079,8 +4147,8 @@ pub fn search_field(
         locale,
         egui::TextEdit::singleline(text)
             .id(id)
-            .hint_text(egui::RichText::new(hint).color(palette.dim))
-            .font(theme::regular(14.0))
+            .hint_text(egui::RichText::new(hint).color(palette.secondary))
+            .font(theme::regular(13.0))
             .text_color(palette.text)
             .frame(egui::Frame::NONE)
             .desired_width(field_rect.width())

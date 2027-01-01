@@ -4465,3 +4465,41 @@ msgstr ""
 
 #~ msgid "min"
 #~ msgstr "мин"
+
+msgid "Your Library"
+msgstr "Моя медиатека"
+
+msgid "About the artist"
+msgstr "Об исполнителе"
+
+msgid "Based on {name}"
+msgstr "На основе: {name}"
+
+msgid "Credits"
+msgstr "Авторы"
+
+msgid "Show all"
+msgstr "Показать все"
+
+msgid "Recents"
+msgstr "Недавние"
+
+msgctxt "column heading"
+msgid "Title"
+msgstr "Название"
+
+msgctxt "column heading"
+msgid "Album"
+msgstr "Альбом"
+
+msgctxt "column heading"
+msgid "Added by"
+msgstr "Кто добавил"
+
+msgctxt "column heading"
+msgid "Date added"
+msgstr "Дата добавления"
+
+msgctxt "column heading"
+msgid "Plays"
+msgstr "Прослушивания"

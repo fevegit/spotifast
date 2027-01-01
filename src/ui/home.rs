@@ -49,9 +49,9 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         });
         return;
     }
-    ui.add_space(4.0);
+    ui.add_space(5.0);
     quick_access(app, ui);
-    ui.add_space(16.0);
+    ui.add_space(30.0);
 
     if app.settings.home.made_for_you.visible {
         made_for_you(app, ui);
@@ -215,7 +215,8 @@ fn quick_access(app: &mut App, ui: &mut egui::Ui) {
     let tiles = frame_tiles(app, ui.ctx());
     let available = ui.available_width();
     let columns = ((available / 160.0).floor() as usize).clamp(1, 4);
-    let gap = 8.0;
+    let gap = 9.0;
+    ui.spacing_mut().item_spacing.y = gap;
     let tile_width = (available - gap * (columns as f32 - 1.0)) / columns as f32;
     let rows = tiles.len().div_ceil(columns);
     for row in 0..rows {
@@ -251,31 +252,31 @@ fn quick_access(app: &mut App, ui: &mut egui::Ui) {
                     } else {
                         palette.surface
                     };
-                    ui.painter().rect_filled(rect, CornerRadius::same(6), fill);
+                    ui.painter().rect_filled(rect, CornerRadius::same(4), fill);
                     let cover = Rect::from_min_size(rect.min, Vec2::splat(TILE_HEIGHT));
                     if *liked {
-                        super::sidebar::liked_cover(ui, cover, 6.0);
+                        super::sidebar::liked_cover(ui, cover, 4.0);
                     } else {
                         widgets::paint_cover(
                             ui,
                             &palette,
                             image.as_deref(),
                             cover,
-                            6.0,
+                            4.0,
                             Icon::Music,
                             Some(app.backend.art()),
                         );
                     }
                     let play_room = if hovered && uri.is_some() { 52.0 } else { 12.0 };
                     let text_rect = Rect::from_min_max(
-                        pos2(cover.right() + 12.0, rect.top()),
+                        pos2(cover.right() + 7.0, rect.top()),
                         pos2(rect.right() - play_room, rect.bottom()),
                     );
                     let painter = ui.painter().with_clip_rect(text_rect);
                     let galley = crate::bidi::layout(
                         &painter,
                         name,
-                        theme::bold(14.5),
+                        theme::bold(12.5),
                         palette.text,
                         text_rect.width().max(1.0),
                         1,
@@ -919,6 +920,7 @@ fn track_list(
         .collect::<Vec<_>>()
         .into();
     let context = RowContext::Uris(Arc::clone(&uris));
+    let gap = std::mem::take(&mut ui.spacing_mut().item_spacing.y);
     for (index, track) in tracks.iter().take(limit).enumerate() {
         let item = PlayableItem::Track(track.clone());
         widgets::track_row(
@@ -946,6 +948,7 @@ fn track_list(
             },
         );
     }
+    ui.spacing_mut().item_spacing.y = gap;
     if let Some(label) = more_label
         && tracks.len() > limit
         && theme::link(ui, label, theme::semibold(14.0), palette.secondary).clicked()
@@ -999,6 +1002,7 @@ fn top_tracks(app: &mut App, ui: &mut egui::Ui) {
         .collect::<Vec<_>>()
         .into();
     let context = RowContext::Uris(Arc::clone(&uris));
+    let gap = std::mem::take(&mut ui.spacing_mut().item_spacing.y);
     for (index, track) in tracks.iter().take(10).enumerate() {
         let item = PlayableItem::Track(track.clone());
         widgets::track_row(
@@ -1026,6 +1030,7 @@ fn top_tracks(app: &mut App, ui: &mut egui::Ui) {
             },
         );
     }
+    ui.spacing_mut().item_spacing.y = gap;
     if tracks.len() > 10
         && theme::link(ui, &*more, theme::semibold(14.0), palette.secondary).clicked()
     {

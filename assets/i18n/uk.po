@@ -4476,3 +4476,41 @@ msgstr ""
 
 #~ msgid "min"
 #~ msgstr "хв"
+
+msgid "Your Library"
+msgstr "Ваша бібліотека"
+
+msgid "About the artist"
+msgstr "Про виконавця"
+
+msgid "Based on {name}"
+msgstr "На основі: {name}"
+
+msgid "Credits"
+msgstr "Автори"
+
+msgid "Show all"
+msgstr "Показати все"
+
+msgid "Recents"
+msgstr "Нещодавні"
+
+msgctxt "column heading"
+msgid "Title"
+msgstr "Назва"
+
+msgctxt "column heading"
+msgid "Album"
+msgstr "Альбом"
+
+msgctxt "column heading"
+msgid "Added by"
+msgstr "Хто додав"
+
+msgctxt "column heading"
+msgid "Date added"
+msgstr "Дата додавання"
+
+msgctxt "column heading"
+msgid "Plays"
+msgstr "Прослуховування"

@@ -53,7 +53,7 @@ pub(super) struct HeroImages<'a> {
 }
 
 /// The larger of the hero's two cover sizes.
-const HERO_ART: f32 = 212.0;
+pub(super) const HERO_ART: f32 = 177.0;
 
 /// The artwork widths a page header asks for on this display: its own
 /// cover, and the card's, which the page was likely opened from and so is
@@ -169,7 +169,7 @@ pub(super) fn hero(app: &mut App, ui: &mut egui::Ui, hero: Hero<'_>) {
             ui.spacing_mut().item_spacing.y = 6.0;
             ui.add_space(cover_size * 0.08);
             theme::text(ui, hero.kind.as_ref(), theme::medium(12.5), palette.text);
-            let mut size = if cover_size > 200.0 { 56.0 } else { 40.0 };
+            let mut size = if cover_size > 170.0 { 56.0 } else { 40.0 };
             loop {
                 let galley = ui.painter().layout_no_wrap(
                     hero.title.to_string(),
@@ -364,7 +364,7 @@ pub fn actions_row(
             if app.play_pending(uri) {
                 theme::circle_spinner(
                     ui,
-                    56.0,
+                    43.0,
                     palette.accent,
                     palette.on_accent,
                     &gettext(locale, "Starting…"),
@@ -374,7 +374,7 @@ pub fn actions_row(
                     theme::circle_button(
                         ui,
                         icon,
-                        56.0,
+                        43.0,
                         palette.accent,
                         palette.accent_hover,
                         palette.on_accent,
@@ -829,27 +829,120 @@ mod column {
 }
 
 /// The header's height, as the song lists' header always was.
-const HEADER_HEIGHT: f32 = 34.0;
+const HEADER_HEIGHT: f32 = 28.0;
 
 /// The space between the line under the header and the first row: the
 /// two item spacings the song lists always left there. The table's header
 /// takes it, its headings and line in its top [`HEADER_HEIGHT`].
-const HEADER_GAP: f32 = 12.0;
+const HEADER_GAP: f32 = 8.0;
+
+/// The cover column's width.
+const COVER_WIDTH: f32 = 40.0;
+
+/// Where the # starts in its column, for the headings kept in sight.
+const NUMBER_HEADING: f32 = 9.0;
+
+/// A heading as the song table last drew it.
+#[derive(Clone)]
+enum Heading {
+    Title(String),
+    Clock,
+}
+
+/// The headings the song table drew in one pass, and where each starts.
+#[derive(Clone, Default)]
+struct Headings {
+    pass: u64,
+    cells: Vec<(f32, Heading, egui::Color32)>,
+}
+
+fn headings_id() -> egui::Id {
+    egui::Id::unique("song-table-headings")
+}
+
+/// Notes a heading this pass drew, for `sticky_headings`.
+fn keep_heading(ui: &egui::Ui, left: f32, heading: Heading, color: egui::Color32) {
+    let pass = ui.ctx().cumulative_pass_nr();
+    ui.data_mut(|data| {
+        let kept = data.get_temp_mut_or_default::<Headings>(headings_id());
+        if kept.pass != pass {
+            kept.pass = pass;
+            kept.cells.clear();
+        }
+        kept.cells.push((left, heading, color));
+    });
+}
+
+/// Draws the song table's headings again at the top of `row`, for a list
+/// scrolled past them. Nothing on a page whose table drew none this pass.
+pub(super) fn sticky_headings(ui: &egui::Ui, row: Rect, palette: &crate::theme::Palette) {
+    let kept = ui
+        .data(|data| data.get_temp::<Headings>(headings_id()))
+        .unwrap_or_default();
+    if kept.pass != ui.ctx().cumulative_pass_nr() {
+        return;
+    }
+    ui.interact(
+        row,
+        egui::Id::unique("sticky-headings"),
+        egui::Sense::click(),
+    );
+    ui.painter().rect_filled(row, 0.0, palette.surface);
+    ui.painter().hline(
+        row.x_range(),
+        row.bottom() - 0.5,
+        egui::Stroke::new(1.0, palette.outline),
+    );
+    for (left, heading, color) in kept.cells {
+        let at = pos2(left, row.center().y);
+        match heading {
+            Heading::Title(title) => {
+                let galley = crate::bidi::layout(
+                    ui.painter(),
+                    &title,
+                    theme::regular(12.0),
+                    color,
+                    f32::INFINITY,
+                    1,
+                    None,
+                );
+                let top = at.y - galley.size().y / 2.0;
+                ui.painter().galley(pos2(left, top), galley, color);
+            }
+            Heading::Clock => Icon::Clock.image(color, 15.0).paint_at(
+                ui,
+                Rect::from_min_size(at - vec2(0.0, 7.5), Vec2::splat(15.0)),
+            ),
+        }
+    }
+}
+
+/// Scrolls the page to the table's `slot`, clear of the bar and headings
+/// a scrolled list keeps at the page's top.
+fn reveal_slot(ui: &egui::Ui, table_top: f32, slot: usize, row_height: f32) {
+    let top = table_top + HEADER_HEIGHT + HEADER_GAP + slot as f32 * row_height;
+    ui.scroll_to_rect(
+        Rect::from_min_max(
+            pos2(ui.max_rect().left(), top - super::STICKY_ROWS),
+            pos2(ui.max_rect().right(), top + row_height),
+        ),
+        None,
+    );
+}
 
 /// A heading's title, as `song_columns` names it; `None` for a column
 /// without one, or whose heading is a glyph.
 fn column_title(locale: Locale, key: &str, sort: Option<TableSort>) -> Option<Cow<'static, str>> {
-    let heading = |text| pgettext(locale, "column heading", text);
     match key {
         // The Title heading also stands for the artist sort it leads to.
         column::TITLE if sort.is_some_and(|sort| sort.column == SortColumn::Artist) => {
-            Some(pgettext(locale, "column heading", "ARTIST"))
+            Some(gettext(locale, "Artist"))
         }
-        column::TITLE => Some(heading("TITLE")),
-        column::ALBUM => Some(heading("ALBUM")),
-        column::ADDED_BY => Some(heading("ADDED BY")),
-        column::ADDED => Some(heading("DATE ADDED")),
-        column::PLAYS => Some(heading("PLAYS")),
+        column::TITLE => Some(pgettext(locale, "column heading", "Title")),
+        column::ALBUM => Some(pgettext(locale, "column heading", "Album")),
+        column::ADDED_BY => Some(pgettext(locale, "column heading", "Added by")),
+        column::ADDED => Some(pgettext(locale, "column heading", "Date added")),
+        column::PLAYS => Some(pgettext(locale, "column heading", "Plays")),
         _ => None,
     }
 }
@@ -914,7 +1007,7 @@ fn song_columns(
     // The number keeps the 8 points the rows always started in.
     let mut columns = vec![
         Column::new(column::NUMBER, "#")
-            .width(52.0)
+            .width(widgets::number_width(show_cover))
             .resizable(false)
             .sortable()
             .painted(),
@@ -922,7 +1015,7 @@ fn song_columns(
     if show_cover {
         columns.push(
             Column::new(column::COVER, "")
-                .width(52.0)
+                .width(COVER_WIDTH)
                 .resizable(false)
                 .painted(),
         );
@@ -948,7 +1041,7 @@ fn song_columns(
                     .unwrap_or_default()
                     .into_owned(),
             )
-            .width((width * 0.28).clamp(140.0, 360.0))
+            .width((width * 0.22).clamp(140.0, 360.0))
             .min_width(80.0)
             .hide_below(wider_than(ALBUM_FROM))
             .sortable()
@@ -978,7 +1071,7 @@ fn song_columns(
                     .unwrap_or_default()
                     .into_owned(),
             )
-            .width(120.0)
+            .width((width * 0.2).clamp(120.0, 240.0))
             .min_width(60.0)
             .hide_below(wider_than(ADDED_FROM))
             .sortable()
@@ -1019,7 +1112,7 @@ fn song_columns(
     // The More button, and the 8 points the rows always ended in.
     columns.push(
         Column::new(column::MORE, "")
-            .width(44.0)
+            .width(34.0)
             .resizable(false)
             .painted(),
     );
@@ -1075,6 +1168,20 @@ impl fastframe_ui::TableStyle for SongTableStyle {
         } else {
             self.palette.accent
         };
+        if header.key == column::NUMBER {
+            // Narrower than the room a title keeps for its sort arrow.
+            header.painter().text(
+                pos2(
+                    header.rect.center().x,
+                    header.rect.top() + HEADER_HEIGHT / 2.0,
+                ),
+                egui::Align2::CENTER_CENTER,
+                header.text,
+                theme::regular(12.0),
+                color,
+            );
+            return;
+        }
         header.paint_title(Some(color));
     }
 
@@ -1565,6 +1672,14 @@ impl fastframe_ui::TableDelegate for SongRows<'_, '_> {
         let rect = ui
             .max_rect()
             .with_max_y(ui.max_rect().top() + HEADER_HEIGHT);
+        // Title stands over the cover too, which has no heading of its own.
+        let over_cover = key == column::TITLE && self.view.show_cover;
+        let rect = rect.with_min_x(rect.left() - if over_cover { COVER_WIDTH } else { 0.0 });
+        let mut painter = ui.painter().clone();
+        if over_cover {
+            let clip = ui.clip_rect();
+            painter.set_clip_rect(clip.with_min_x(clip.left() - COVER_WIDTH));
+        }
         if let Some(title) = column_title(self.app.locale, key, sort) {
             let lit = sort.is_some_and(|sort| sort_key(sort.column) == key);
             let color = if lit {
@@ -1573,7 +1688,7 @@ impl fastframe_ui::TableDelegate for SongRows<'_, '_> {
                 palette.secondary
             };
             let galley = crate::bidi::layout(
-                ui.painter(),
+                &painter,
                 &title,
                 theme::regular(12.0),
                 color,
@@ -1584,10 +1699,11 @@ impl fastframe_ui::TableDelegate for SongRows<'_, '_> {
             let text = Rect::from_center_size(rect.center(), vec2(rect.width(), galley.size().y));
             let pos = crate::bidi::galley_pos(text, &galley);
             let end = pos.x + galley.size().x;
-            ui.painter().galley(pos, galley, color);
+            painter.galley(pos, galley, color);
+            keep_heading(ui, pos.x, Heading::Title(title.into_owned()), color);
             if let Some(sort) = sort.filter(|_| lit) {
                 sort_arrow(
-                    ui.painter(),
+                    &painter,
                     pos2(end + 8.0, rect.center().y),
                     sort.ascending,
                     color,
@@ -1596,34 +1712,16 @@ impl fastframe_ui::TableDelegate for SongRows<'_, '_> {
             return true;
         }
         match key {
+            // `SongTableStyle` paints the #, which takes the accent while it sorts.
             column::NUMBER => {
-                // With no sort chosen the list already plays its own order,
-                // and the # says so: lit, its arrow pointing down the list.
-                let ascending = match sort {
-                    None => Some(true),
-                    Some(sort) if sort.column == SortColumn::Index => Some(sort.ascending),
-                    Some(_) => None,
-                };
-                let color = if ascending.is_some() {
+                let lit = sort.is_some_and(|sort| sort.column == SortColumn::Index);
+                let color = if lit {
                     palette.accent
                 } else {
                     palette.secondary
                 };
-                ui.painter().text(
-                    pos2(rect.left() + 30.0, rect.center().y),
-                    egui::Align2::CENTER_CENTER,
-                    "#",
-                    theme::regular(12.0),
-                    color,
-                );
-                if let Some(ascending) = ascending {
-                    sort_arrow(
-                        ui.painter(),
-                        pos2(rect.left() + 42.0, rect.center().y),
-                        ascending,
-                        color,
-                    );
-                }
+                let left = ui.clip_rect().left() + NUMBER_HEADING;
+                keep_heading(ui, left, Heading::Title("#".to_owned()), color);
                 true
             }
             column::DURATION => {
@@ -1641,6 +1739,7 @@ impl fastframe_ui::TableDelegate for SongRows<'_, '_> {
                     palette.secondary
                 };
                 Icon::Clock.image(color, 15.0).paint_at(ui, clock);
+                keep_heading(ui, clock.left(), Heading::Clock, color);
                 if let Some(sort) = active {
                     sort_arrow(
                         ui.painter(),
@@ -1918,8 +2017,8 @@ fn table_contents(app: &mut App, ui: &mut egui::Ui, table: Table<'_>) {
     let picked_positions = picked_positions(&table, &picked, &item_index);
     let mut pick = None;
     let mut row_responses = Vec::new();
-    // The table's answer, which scrolls the page to a row the keys reach.
-    let mut table_shown = None;
+    // Where the table starts, which places a row the keys reach.
+    let mut table_top = ui.cursor().top();
     let mut missing = None;
     let rows_id = ui.make_persistent_id(("song-rows", &table.page));
     let pending_focus_id = rows_id.with("pending-focus");
@@ -1985,6 +2084,7 @@ fn table_contents(app: &mut App, ui: &mut egui::Ui, table: Table<'_>) {
             retry_shown: false,
             retry: false,
         };
+        table_top = ui.cursor().top();
         let mut song_table = fastframe_ui::Table::new(&mut state, &columns)
             .id_salt("song-table")
             .size(size)
@@ -2013,6 +2113,9 @@ fn table_contents(app: &mut App, ui: &mut egui::Ui, table: Table<'_>) {
         // Spotifast's chip rides the pointer (`widgets::drag_ghost`); the
         // table draws no ghost frame around the nothing its rows paint.
         let shown = ui.drag_style(NoDropHighlight, |ui| song_table.show(ui, &mut song_rows));
+        if let Some(row) = arrowed {
+            reveal_slot(ui, table_top, slot_of(row), row_height);
+        }
         let SongRows {
             drawn,
             near,
@@ -2058,7 +2161,6 @@ fn table_contents(app: &mut App, ui: &mut egui::Ui, table: Table<'_>) {
                 }
             }
         }
-        table_shown = Some(shown);
         ui.data_mut(|data| data.insert_temp(song_table_state_id(), state));
         for drawn in drawn {
             let track_row = row_view.track_row(&drawn);
@@ -2111,9 +2213,7 @@ fn table_contents(app: &mut App, ui: &mut egui::Ui, table: Table<'_>) {
             // page to it this frame, the keys coming after it drew, so the
             // next frame builds it and it takes the focus (`row_response`).
             ui.data_mut(|data| data.insert_temp(pending_focus_id, next));
-            if let Some(shown) = &table_shown {
-                shown.scroll_to_row(ui, slot_of(next), None);
-            }
+            reveal_slot(ui, table_top, slot_of(next), row_height);
         }
         if extend {
             if app.picked_rows(&table.page).is_none() {
@@ -3761,7 +3861,7 @@ fn playlist_actions<'a>(
         play_uri: Some(playlist.uri.clone()),
         view,
         saved: (!owned).then(|| (playlist.uri.clone(), saved)),
-        saved_icons: (Icon::CirclePlus, Icon::CircleCheck),
+        saved_icons: (Icon::CirclePlus, Icon::CircleCheckFilled),
         saved_tooltips: (
             gettext(locale, "Add to Your Library"),
             gettext(locale, "Remove from Your Library"),
@@ -3784,7 +3884,7 @@ fn album_actions<'a>(
         play_uri: Some(album.uri.clone()),
         view,
         saved: Some((album.uri.clone(), saved)),
-        saved_icons: (Icon::CirclePlus, Icon::CircleCheck),
+        saved_icons: (Icon::CirclePlus, Icon::CircleCheckFilled),
         saved_tooltips: (
             gettext(locale, "Save to Your Library"),
             gettext(locale, "Remove from Your Library"),
@@ -7445,7 +7545,7 @@ mod tests {
         let mut table = KeyboardTable::new();
         let tree = table.frame(vec![]);
         assert!(
-            node_bounds(&tree, "ALBUM").is_some(),
+            node_bounds(&tree, "Album").is_some(),
             "a wide table has the album"
         );
         assert!(node_bounds(&tree, "A Night at the Opera").is_some());
@@ -7453,11 +7553,11 @@ mod tests {
         table.frame(vec![]);
         let tree = table.frame(vec![]);
         assert!(
-            node_bounds(&tree, "ALBUM").is_none(),
+            node_bounds(&tree, "Album").is_none(),
             "a narrow table drops it"
         );
         assert!(node_bounds(&tree, "A Night at the Opera").is_none());
-        assert!(node_bounds(&tree, "TITLE").is_some());
+        assert!(node_bounds(&tree, "Title").is_some());
     }
 
     /// Dragging a column's heading sideways moves the column, cells and
@@ -7466,8 +7566,8 @@ mod tests {
     fn dragging_a_column_heading_moves_the_column() {
         let mut table = KeyboardTable::new();
         let tree = table.frame(vec![]);
-        let album = node_bounds(&tree, "ALBUM").expect("the album heading");
-        let title = node_bounds(&tree, "TITLE").expect("the title heading");
+        let album = node_bounds(&tree, "Album").expect("the album heading");
+        let title = node_bounds(&tree, "Title").expect("the title heading");
         assert!(album.x0 > title.x0);
         let from = pos2(
             ((album.x0 + album.x1) / 2.0) as f32,
@@ -7485,8 +7585,8 @@ mod tests {
         table.frame(vec![egui::Event::PointerMoved(to)]);
         table.frame(vec![button(to, false)]);
         let tree = table.frame(vec![]);
-        let album = node_bounds(&tree, "ALBUM").expect("the album heading");
-        let title = node_bounds(&tree, "TITLE").expect("the title heading");
+        let album = node_bounds(&tree, "Album").expect("the album heading");
+        let title = node_bounds(&tree, "Title").expect("the title heading");
         assert!(album.x0 < title.x0, "the album moved before the title");
         let album_cell = node_bounds(&tree, "A Night at the Opera").expect("the album link");
         let artist = node_bounds(&tree, "Queen").expect("the artist link");
@@ -7619,7 +7719,7 @@ mod tests {
                             play_uri: Some("spotify:station:track:seed".into()),
                             view: Some(vec!["spotify:track:a".to_string()].into()),
                             saved: None,
-                            saved_icons: (Icon::CirclePlus, Icon::CircleCheck),
+                            saved_icons: (Icon::CirclePlus, Icon::CircleCheckFilled),
                             saved_tooltips: Default::default(),
                             owned_playlist: None,
                             reload: Some((Page::Radio("spotify:track:seed".into()), false)),
@@ -7704,7 +7804,7 @@ mod tests {
                                     play_uri: Some("spotify:playlist:test".into()),
                                     view: None,
                                     saved: None,
-                                    saved_icons: (Icon::CirclePlus, Icon::CircleCheck),
+                                    saved_icons: (Icon::CirclePlus, Icon::CircleCheckFilled),
                                     saved_tooltips: Default::default(),
                                     owned_playlist: None,
                                     reload: Some((Page::Playlist("test".into()), loading)),
@@ -7833,7 +7933,7 @@ mod tests {
                         play_uri: Some("spotify:playlist:test".into()),
                         view: None,
                         saved: None,
-                        saved_icons: (Icon::CirclePlus, Icon::CircleCheck),
+                        saved_icons: (Icon::CirclePlus, Icon::CircleCheckFilled),
                         saved_tooltips: Default::default(),
                         owned_playlist: None,
                         reload: None,
@@ -7897,7 +7997,7 @@ mod tests {
                             play_uri: Some("spotify:playlist:test".into()),
                             view: None,
                             saved: None,
-                            saved_icons: (Icon::CirclePlus, Icon::CircleCheck),
+                            saved_icons: (Icon::CirclePlus, Icon::CircleCheckFilled),
                             saved_tooltips: Default::default(),
                             owned_playlist: None,
                             reload: None,
@@ -7956,7 +8056,7 @@ mod tests {
                         "spotify:track:2".into(),
                     ])),
                     saved: None,
-                    saved_icons: (Icon::CirclePlus, Icon::CircleCheck),
+                    saved_icons: (Icon::CirclePlus, Icon::CircleCheckFilled),
                     saved_tooltips: Default::default(),
                     owned_playlist: None,
                     reload: None,
@@ -8004,7 +8104,7 @@ mod tests {
                         "spotify:track:2".into(),
                     ])),
                     saved: None,
-                    saved_icons: (Icon::CirclePlus, Icon::CircleCheck),
+                    saved_icons: (Icon::CirclePlus, Icon::CircleCheckFilled),
                     saved_tooltips: Default::default(),
                     owned_playlist: None,
                     reload: None,
@@ -8056,7 +8156,7 @@ mod tests {
                         "spotify:track:2".into(),
                     ])),
                     saved: None,
-                    saved_icons: (Icon::CirclePlus, Icon::CircleCheck),
+                    saved_icons: (Icon::CirclePlus, Icon::CircleCheckFilled),
                     saved_tooltips: Default::default(),
                     owned_playlist: None,
                     reload: None,
@@ -8104,7 +8204,7 @@ mod tests {
                         "spotify:track:2".into(),
                     ])),
                     saved: None,
-                    saved_icons: (Icon::CirclePlus, Icon::CircleCheck),
+                    saved_icons: (Icon::CirclePlus, Icon::CircleCheckFilled),
                     saved_tooltips: Default::default(),
                     owned_playlist: None,
                     reload: None,
@@ -8157,7 +8257,7 @@ mod tests {
                         "spotify:track:2".into(),
                     ])),
                     saved: None,
-                    saved_icons: (Icon::CirclePlus, Icon::CircleCheck),
+                    saved_icons: (Icon::CirclePlus, Icon::CircleCheckFilled),
                     saved_tooltips: Default::default(),
                     owned_playlist: None,
                     reload: None,
@@ -8205,7 +8305,7 @@ mod tests {
                         "spotify:track:2".into(),
                     ])),
                     saved: None,
-                    saved_icons: (Icon::CirclePlus, Icon::CircleCheck),
+                    saved_icons: (Icon::CirclePlus, Icon::CircleCheckFilled),
                     saved_tooltips: Default::default(),
                     owned_playlist: None,
                     reload: None,

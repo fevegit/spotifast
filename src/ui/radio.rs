@@ -193,7 +193,7 @@ fn radio_actions<'a>(
         play_uri: Some(station.to_string()),
         view,
         saved: None,
-        saved_icons: (Icon::CirclePlus, Icon::CircleCheck),
+        saved_icons: (Icon::CirclePlus, Icon::CircleCheckFilled),
         saved_tooltips: Default::default(),
         owned_playlist: None,
         reload: Some((Page::Radio(seed.to_string()), !loaded)),

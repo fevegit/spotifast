@@ -4447,3 +4447,41 @@ msgstr ""
 
 #~ msgid "min"
 #~ msgstr "min"
+
+msgid "Your Library"
+msgstr "Je bibliotheek"
+
+msgid "About the artist"
+msgstr "Over de artiest"
+
+msgid "Based on {name}"
+msgstr "Gebaseerd op {name}"
+
+msgid "Credits"
+msgstr "Credits"
+
+msgid "Show all"
+msgstr "Alles tonen"
+
+msgid "Recents"
+msgstr "Recent"
+
+msgctxt "column heading"
+msgid "Title"
+msgstr "Titel"
+
+msgctxt "column heading"
+msgid "Album"
+msgstr "Album"
+
+msgctxt "column heading"
+msgid "Added by"
+msgstr "Toegevoegd door"
+
+msgctxt "column heading"
+msgid "Date added"
+msgstr "Datum toegevoegd"
+
+msgctxt "column heading"
+msgid "Plays"
+msgstr "Afgespeeld"

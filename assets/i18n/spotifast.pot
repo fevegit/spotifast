@@ -4221,3 +4221,41 @@ msgid ""
 "virtual machine does not provide one. Install the graphics driver, or turn "
 "on GPU acceleration for the virtual machine. Open {url} to read more?"
 msgstr ""
+
+msgid "Your Library"
+msgstr ""
+
+msgid "About the artist"
+msgstr ""
+
+msgid "Based on {name}"
+msgstr ""
+
+msgid "Credits"
+msgstr ""
+
+msgid "Show all"
+msgstr ""
+
+msgid "Recents"
+msgstr ""
+
+msgctxt "column heading"
+msgid "Title"
+msgstr ""
+
+msgctxt "column heading"
+msgid "Album"
+msgstr ""
+
+msgctxt "column heading"
+msgid "Added by"
+msgstr ""
+
+msgctxt "column heading"
+msgid "Date added"
+msgstr ""
+
+msgctxt "column heading"
+msgid "Plays"
+msgstr ""

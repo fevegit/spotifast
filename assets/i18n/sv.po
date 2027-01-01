@@ -4408,3 +4408,41 @@ msgstr ""
 
 #~ msgid "min"
 #~ msgstr "min"
+
+msgid "Your Library"
+msgstr "Ditt bibliotek"
+
+msgid "About the artist"
+msgstr "Om artisten"
+
+msgid "Based on {name}"
+msgstr "Baserat på {name}"
+
+msgid "Credits"
+msgstr "Medverkande"
+
+msgid "Show all"
+msgstr "Visa alla"
+
+msgid "Recents"
+msgstr "Senaste"
+
+msgctxt "column heading"
+msgid "Title"
+msgstr "Titel"
+
+msgctxt "column heading"
+msgid "Album"
+msgstr "Album"
+
+msgctxt "column heading"
+msgid "Added by"
+msgstr "Tillagd av"
+
+msgctxt "column heading"
+msgid "Date added"
+msgstr "Datum tillagd"
+
+msgctxt "column heading"
+msgid "Plays"
+msgstr "Spelningar"

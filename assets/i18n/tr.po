@@ -4435,3 +4435,41 @@ msgstr ""
 
 #~ msgid "min"
 #~ msgstr "dk"
+
+msgid "Your Library"
+msgstr "Kitaplığın"
+
+msgid "About the artist"
+msgstr "Sanatçı hakkında"
+
+msgid "Based on {name}"
+msgstr "Şuna göre: {name}"
+
+msgid "Credits"
+msgstr "Katkıda bulunanlar"
+
+msgid "Show all"
+msgstr "Tümünü göster"
+
+msgid "Recents"
+msgstr "Son çalınanlar"
+
+msgctxt "column heading"
+msgid "Title"
+msgstr "Başlık"
+
+msgctxt "column heading"
+msgid "Album"
+msgstr "Albüm"
+
+msgctxt "column heading"
+msgid "Added by"
+msgstr "Ekleyen"
+
+msgctxt "column heading"
+msgid "Date added"
+msgstr "Eklenme tarihi"
+
+msgctxt "column heading"
+msgid "Plays"
+msgstr "Dinlenme"

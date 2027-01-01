@@ -243,7 +243,9 @@ pub fn handle(app: &mut App, ctx: &egui::Context) {
 
 /// Scroll the main page by a viewport, or to either end. Call after laying
 /// out its contents so virtual lists contribute their full height.
-pub(super) fn scroll_page(ui: &egui::Ui) {
+/// `covered` is the height a bar over the page's top hides, which a page's
+/// step leaves out so no row is skipped.
+pub(super) fn scroll_page(ui: &egui::Ui, covered: f32) {
     if !ui.is_enabled() || ui.ctx().text_edit_focused() || egui::Popup::is_any_open(ui.ctx()) {
         return;
     }
@@ -251,6 +253,7 @@ pub(super) fn scroll_page(ui: &egui::Ui) {
     let content = ui.min_rect();
     let first = content.top();
     let last = (content.bottom() - visible.height()).max(first);
+    let step = (visible.height() - covered).max(1.0);
     let mut top = visible.top().clamp(first, last);
     let mut handled = false;
     // The events are walked rather than taken with consume_key: consume_key
@@ -271,8 +274,8 @@ pub(super) fn scroll_page(ui: &egui::Ui) {
                 return true;
             }
             top = match key {
-                Key::PageUp => (top - visible.height()).max(first),
-                Key::PageDown => (top + visible.height()).min(last),
+                Key::PageUp => (top - step).max(first),
+                Key::PageDown => (top + step).min(last),
                 Key::Home => first,
                 Key::End => last,
                 _ => return true,
@@ -1009,7 +1012,7 @@ mod tests {
                     let scroll = egui::ScrollArea::vertical().animated(false).show(ui, |ui| {
                         fill(ui);
                         ui.allocate_space(egui::vec2(400.0, content_height));
-                        scroll_page(ui);
+                        scroll_page(ui, 0.0);
                     });
                     offset = scroll.state.clamped_offset().y;
                     height = scroll.inner_rect.height();
