@@ -4402,3 +4402,7 @@ msgstr "추가한 날짜"
 msgctxt "column heading"
 msgid "Plays"
 msgstr "재생 횟수"
+
+#: src/ui/playing_details.rs
+msgid "Main Artist"
+msgstr "메인 아티스트"

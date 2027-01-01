@@ -4505,3 +4505,7 @@ msgstr "Data dodania"
 msgctxt "column heading"
 msgid "Plays"
 msgstr "Odtworzenia"
+
+#: src/ui/playing_details.rs
+msgid "Main Artist"
+msgstr "Główny wykonawca"

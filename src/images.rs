@@ -30,6 +30,9 @@ use crate::http::Http;
 /// of cards stays well inside it.
 const HELD_BYTES: usize = 64 * 1024 * 1024;
 const MAX_ART_BYTES: usize = 8 * 1024 * 1024;
+/// A failed visible cover must not start another HTTP request on every
+/// repaint. Keep its failure briefly, then let the next visible request retry.
+const ART_RETRY: Duration = Duration::from_secs(3);
 
 /// How long another copy of the same artwork goes on being painted without
 /// a copy of a cover before that copy is let go: a panel being resized leaves
@@ -114,7 +117,10 @@ enum Entry {
         /// The source bytes still held.
         retained: usize,
     },
-    Failed(String),
+    Failed {
+        error: String,
+        retry_at: Instant,
+    },
 }
 
 /// A copy of an artwork on the GPU: the video memory it holds, and when it
@@ -165,7 +171,7 @@ impl ArtLoader {
 
     /// The image loader that scales this loader's artwork for painting.
     pub fn scaler(&self) -> CoverScaler {
-        CoverScaler::new(self.inner.runtime.clone())
+        CoverScaler::with_art(self.clone())
     }
 
     /// Bytes for `url`, from memory, disk, or the network.
@@ -206,7 +212,7 @@ impl ArtLoader {
                     .lock()
                     .unwrap_or_else(|p| p.into_inner())
                     .get(url),
-                Some(Entry::Ready { .. } | Entry::Failed(_))
+                Some(Entry::Ready { .. } | Entry::Failed { .. })
             )
     }
 
@@ -251,8 +257,12 @@ impl ArtLoader {
                     .get(url)
                     .map_or(0, |copies| copies.values().map(|copy| copy.bytes).sum());
                 match entry {
-                    // Forget failures so a later request can retry.
-                    Entry::Failed(_) => failed.push(url.clone()),
+                    // Retain a failure across repaints. Once its backoff
+                    // expires a visible request can retry it below.
+                    Entry::Failed { retry_at, .. } if Instant::now() >= *retry_at => {
+                        failed.push(url.clone());
+                    }
+                    Entry::Failed { .. } => {}
                     Entry::Ready {
                         last_used,
                         retained,
@@ -306,7 +316,12 @@ impl ArtLoader {
             return false;
         }
         let mut entries = self.inner.entries.lock().unwrap_or_else(|p| p.into_inner());
-        if entries.contains_key(url) {
+        if let Some(Entry::Failed { retry_at, .. }) = entries.get(url) {
+            if Instant::now() < *retry_at {
+                return false;
+            }
+            entries.remove(url);
+        } else if entries.contains_key(url) {
             return false;
         }
         entries.insert(url.to_string(), Entry::Pending);
@@ -614,10 +629,17 @@ impl Inner {
                     bytes: Some(bytes),
                     last_used: Instant::now(),
                 },
-                Err(error) => Entry::Failed(error),
+                Err(error) => Entry::Failed {
+                    error,
+                    retry_at: Instant::now() + ART_RETRY,
+                },
             };
+            let failed = matches!(&entry, Entry::Failed { .. });
             loader.settle(url, entry, discarded);
             ctx.request_repaint();
+            if failed {
+                ctx.request_repaint_after(ART_RETRY);
+            }
         });
     }
 
@@ -735,7 +757,15 @@ impl BytesLoader for ArtLoader {
                 Ok(BytesPoll::Pending { size: None })
             }
             Some(Entry::Pending) => Ok(BytesPoll::Pending { size: None }),
-            Some(Entry::Failed(error)) => Err(LoadError::Loading(error.clone())),
+            Some(Entry::Failed { error, retry_at }) if Instant::now() < *retry_at => {
+                Err(LoadError::Loading(error.clone()))
+            }
+            Some(Entry::Failed { .. }) => {
+                entries.insert(uri.to_string(), Entry::Pending);
+                drop(entries);
+                self.inner.start(ctx, uri.to_string());
+                Ok(BytesPoll::Pending { size: None })
+            }
             None => {
                 entries.insert(uri.to_string(), Entry::Pending);
                 drop(entries);
@@ -1213,6 +1243,7 @@ enum Slot {
     Ready {
         result: Result<Arc<egui::ColorImage>, String>,
         asked: Instant,
+        retry_at: Option<Instant>,
     },
 }
 
@@ -1232,6 +1263,7 @@ struct Scaling {
 /// A few copies are made at a time, those asked for most recently first.
 pub struct CoverScaler {
     runtime: tokio::runtime::Handle,
+    art: Option<ArtLoader>,
     state: Arc<Mutex<Scaling>>,
 }
 
@@ -1239,6 +1271,15 @@ impl CoverScaler {
     pub fn new(runtime: tokio::runtime::Handle) -> Self {
         Self {
             runtime,
+            art: None,
+            state: Arc::default(),
+        }
+    }
+
+    fn with_art(art: ArtLoader) -> Self {
+        Self {
+            runtime: art.inner.runtime.clone(),
+            art: Some(art),
             state: Arc::default(),
         }
     }
@@ -1246,7 +1287,7 @@ impl CoverScaler {
 
 /// Makes the waiting copies, the most recently asked for first, until none
 /// is left, and drops those nobody has asked for lately.
-fn scale_waiting(state: &Mutex<Scaling>, ctx: &egui::Context) {
+fn scale_waiting(state: &Mutex<Scaling>, ctx: &egui::Context, art: Option<&ArtLoader>) {
     loop {
         let (uri, bytes, pixels) = {
             let mut state = state.lock().unwrap_or_else(|p| p.into_inner());
@@ -1285,15 +1326,26 @@ fn scale_waiting(state: &Mutex<Scaling>, ctx: &egui::Context) {
             decode(&bytes).map(|image| Arc::new(scaled(image, pixels)))
         })
         .unwrap_or_else(|_| Err("the cover could not be scaled".to_string()));
+        let failed = result.is_err();
+        let retry_at = failed.then_some(Instant::now() + ART_RETRY);
         let mut state = state.lock().unwrap_or_else(|p| p.into_inner());
         // A copy forgotten while it was being made stays forgotten.
         if let Some(slot @ Slot::Working) = state.slots.get_mut(&uri) {
             *slot = Slot::Ready {
                 result,
                 asked: Instant::now(),
+                retry_at,
             };
             drop(state);
             ctx.request_repaint();
+            if failed {
+                if let (Some(art), Some((source, _))) = (art, parse_scaled(&uri)) {
+                    // A corrupt disk-cache entry otherwise wins forever over
+                    // a fresh Spotify response, leaving this image blank.
+                    art.discard(source);
+                }
+                ctx.request_repaint_after(ART_RETRY);
+            }
         }
     }
 }
@@ -1307,14 +1359,25 @@ impl ImageLoader for CoverScaler {
         let Some((url, pixels)) = parse_scaled(uri) else {
             return Err(LoadError::NotSupported);
         };
-        match self
-            .state
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .slots
-            .get_mut(uri)
+        let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
+        if let Some(Slot::Ready {
+            result: Err(error),
+            asked,
+            retry_at,
+        }) = state.slots.get_mut(uri)
         {
-            Some(Slot::Ready { result, asked }) => {
+            if retry_at.is_some_and(|at| Instant::now() < at) {
+                *asked = Instant::now();
+                return Err(LoadError::Loading(error.clone()));
+            }
+            state.slots.remove(uri);
+        }
+        match state.slots.get_mut(uri) {
+            Some(Slot::Ready {
+                result,
+                asked,
+                retry_at: _,
+            }) => {
                 *asked = Instant::now();
                 return match result {
                     Ok(image) => Ok(ImagePoll::Ready {
@@ -1330,6 +1393,8 @@ impl ImageLoader for CoverScaler {
             Some(Slot::Working) => return Ok(ImagePoll::Pending { size: None }),
             None => {}
         }
+        // The bytes loader takes its own locks, and this one is taken again below.
+        drop(state);
         let bytes = match ctx.try_load_bytes(url)? {
             BytesPoll::Pending { .. } => return Ok(ImagePoll::Pending { size: None }),
             BytesPoll::Ready { bytes, .. } => bytes,
@@ -1348,8 +1413,9 @@ impl ImageLoader for CoverScaler {
             drop(state);
             let state = Arc::clone(&self.state);
             let ctx = ctx.clone();
+            let art = self.art.clone();
             self.runtime
-                .spawn_blocking(move || scale_waiting(&state, &ctx));
+                .spawn_blocking(move || scale_waiting(&state, &ctx, art.as_ref()));
         }
         Ok(ImagePoll::Pending { size: None })
     }
@@ -2276,7 +2342,10 @@ mod tests {
                 .expect("the entries")
                 .insert(url.to_string(), state);
         };
-        entry(Entry::Failed("gone".into()));
+        entry(Entry::Failed {
+            error: "gone".into(),
+            retry_at: Instant::now() + ART_RETRY,
+        });
         assert!(loader.is_settled(url), "failed");
         entry(Entry::Ready {
             bytes: None,
@@ -2288,6 +2357,47 @@ mod tests {
             loader.is_settled("file:///tmp/cover.jpg"),
             "not art this loader fetches"
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_failed_artwork_request_waits_before_retrying() {
+        let dir = std::env::temp_dir().join(format!("spotifast-art-retry-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let runtime = artwork_test_runtime();
+        let loader = artwork_test_loader(&runtime, dir.clone());
+        let ctx = egui::Context::default();
+        ctx.add_bytes_loader(Arc::new(loader.clone()));
+        let url = "http://127.0.0.1:1/retry";
+        loader.inner.entries.lock().unwrap().insert(
+            url.into(),
+            Entry::Failed {
+                error: "temporarily unavailable".into(),
+                retry_at: Instant::now() + ART_RETRY,
+            },
+        );
+        assert!(matches!(
+            loader.load(&ctx, url),
+            Err(LoadError::Loading(error)) if error == "temporarily unavailable"
+        ));
+
+        loader.inner.entries.lock().unwrap().insert(
+            url.into(),
+            Entry::Failed {
+                error: "temporarily unavailable".into(),
+                retry_at: Instant::now() - Duration::from_secs(1),
+            },
+        );
+        assert!(matches!(
+            loader.load(&ctx, url),
+            Ok(BytesPoll::Pending { .. })
+        ));
+        assert!(matches!(
+            loader.inner.entries.lock().unwrap().get(url),
+            Some(Entry::Pending)
+        ));
+        drop(loader);
+        runtime.shutdown_timeout(Duration::from_secs(10));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -3048,7 +3158,7 @@ mod tests {
             state.slots.insert(shown.clone(), waiting(Duration::ZERO));
             state.workers = 1;
         }
-        scale_waiting(&scaler.state, &ctx);
+        scale_waiting(&scaler.state, &ctx, scaler.art.as_ref());
         let state = scaler.state.lock().unwrap();
         assert!(!state.slots.contains_key(&gone), "dropped, not made");
         assert!(matches!(
@@ -3090,6 +3200,7 @@ mod tests {
         let made = |ago: Duration| Slot::Ready {
             result: Err("made".to_string()),
             asked: Instant::now() - ago,
+            retry_at: None,
         };
         let [gone, fresh] = [
             scaled_uri("https://i.scdn.co/image/gone", 32),
@@ -3145,6 +3256,40 @@ mod tests {
         assert_eq!(scaler.byte_size(), 32 * 32 * 4);
         scaler.forget(&uri);
         assert_eq!(scaler.byte_size(), 0);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_corrupt_cached_cover_is_discarded_after_decode_fails() {
+        let runtime = artwork_test_runtime();
+        let dir =
+            std::env::temp_dir().join(format!("spotifast-corrupt-cover-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let loader = artwork_test_loader(&runtime, dir.clone());
+        let url = "https://i.scdn.co/image/corrupt";
+        let path = loader.inner.cache_path(url);
+        std::fs::create_dir_all(path.parent().expect("cache directory")).unwrap();
+        std::fs::write(&path, b"not an image").unwrap();
+
+        let ctx = egui::Context::default();
+        let scaler = loader.scaler();
+        let uri = scaled_uri(url, 32);
+        scaler.state.lock().unwrap().slots.insert(
+            uri,
+            Slot::Waiting {
+                asked: Instant::now(),
+                bytes: Bytes::Shared(Arc::from(&b"not an image"[..])),
+                pixels: 32,
+            },
+        );
+        scaler.state.lock().unwrap().workers = 1;
+        scale_waiting(&scaler.state, &ctx, Some(&loader));
+        assert!(!path.exists(), "invalid cached bytes are discarded");
+        assert!(!loader.is_settled(url), "a fresh response can be requested");
+
+        drop(scaler);
+        drop(loader);
+        runtime.shutdown_timeout(Duration::from_secs(10));
         let _ = std::fs::remove_dir_all(dir);
     }
 

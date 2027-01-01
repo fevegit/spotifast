@@ -4473,3 +4473,7 @@ msgstr "Eklenme tarihi"
 msgctxt "column heading"
 msgid "Plays"
 msgstr "Dinlenme"
+
+#: src/ui/playing_details.rs
+msgid "Main Artist"
+msgstr "Ana sanatçı"

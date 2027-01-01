@@ -4419,3 +4419,7 @@ msgstr "Tanggal ditambahkan"
 msgctxt "column heading"
 msgid "Plays"
 msgstr "Diputar"
+
+#: src/ui/playing_details.rs
+msgid "Main Artist"
+msgstr "Artis utama"

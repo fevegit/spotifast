@@ -4514,3 +4514,7 @@ msgstr "Дата додавання"
 msgctxt "column heading"
 msgid "Plays"
 msgstr "Прослуховування"
+
+#: src/ui/playing_details.rs
+msgid "Main Artist"
+msgstr "Основний виконавець"

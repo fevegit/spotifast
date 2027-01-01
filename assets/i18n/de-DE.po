@@ -4510,3 +4510,7 @@ msgstr "Hinzugefügt am"
 msgctxt "column heading"
 msgid "Plays"
 msgstr "Wiedergaben"
+
+#: src/ui/playing_details.rs
+msgid "Main Artist"
+msgstr "Hauptkünstler"

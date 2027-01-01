@@ -4259,3 +4259,7 @@ msgstr ""
 msgctxt "column heading"
 msgid "Plays"
 msgstr ""
+
+#: src/ui/playing_details.rs
+msgid "Main Artist"
+msgstr ""

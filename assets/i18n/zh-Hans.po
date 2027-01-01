@@ -4311,3 +4311,7 @@ msgstr "添加日期"
 msgctxt "column heading"
 msgid "Plays"
 msgstr "播放次数"
+
+#: src/ui/playing_details.rs
+msgid "Main Artist"
+msgstr "主要艺人"

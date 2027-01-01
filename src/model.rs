@@ -1110,6 +1110,8 @@ impl DiscographyFilter {
 #[derive(Default)]
 pub struct ArtistPage {
     pub artist: Loadable<Artist>,
+    /// Now Playing asked for the image without opening the full artist page.
+    pub details_only: bool,
     pub top_tracks: Loadable<Vec<Track>>,
     /// The pending or failed read can be retried once the session is ready.
     pub top_tracks_without_session: bool,
@@ -1530,6 +1532,9 @@ pub enum Action {
     OpenUrl(String),
     /// Read page metadata after drawing, with the existing per-URI retry guard.
     RequestPlayCounts(String),
+    /// Fetch official artist details for the Now Playing artist card, without
+    /// navigating away from the current page or loading the full discography.
+    RequestArtistDetails(String),
     SetPrereleaseSaved {
         uri: String,
         saved: bool,

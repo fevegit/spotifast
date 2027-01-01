@@ -4489,3 +4489,7 @@ msgstr "Data de adição"
 msgctxt "column heading"
 msgid "Plays"
 msgstr "Reproduções"
+
+#: src/ui/playing_details.rs
+msgid "Main Artist"
+msgstr "Artista principal"

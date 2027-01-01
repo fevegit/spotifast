@@ -4446,3 +4446,7 @@ msgstr "Datum tillagd"
 msgctxt "column heading"
 msgid "Plays"
 msgstr "Spelningar"
+
+#: src/ui/playing_details.rs
+msgid "Main Artist"
+msgstr "Huvudartist"

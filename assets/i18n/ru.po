@@ -4503,3 +4503,7 @@ msgstr "Дата добавления"
 msgctxt "column heading"
 msgid "Plays"
 msgstr "Прослушивания"
+
+#: src/ui/playing_details.rs
+msgid "Main Artist"
+msgstr "Основной исполнитель"

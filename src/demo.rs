@@ -7696,7 +7696,7 @@ mod tests {
                 playlist as fn(&mut App, &mut egui::Ui),
             ),
             ("Fragments", "Bonobo", album),
-            ("Bonobo", "electronic, downtempo, ambient", artist),
+            ("Bonobo", "monthly listeners", artist),
             ("Rework", "37signals", show),
         ] {
             let painted = view_frame(&ctx, &mut app, vec![], view);
@@ -7800,7 +7800,7 @@ mod tests {
                 playlist as fn(&mut App, &mut egui::Ui),
             ),
             ("Fragments", "Bonobo", album),
-            ("Bonobo", "electronic, downtempo, ambient", artist),
+            ("Bonobo", "monthly listeners", artist),
             ("Rework", "37signals", show),
         ] {
             let painted = view_frame(&ctx, &mut app, vec![], view);
@@ -14680,6 +14680,8 @@ mod tests {
                     output.textures_delta.clear();
                     output
                 };
+                frame(vec![]);
+                // The album title settles one frame late, moving the rows below.
                 frame(vec![]);
                 let tree = frame(vec![])
                     .platform_output

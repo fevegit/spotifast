@@ -3528,6 +3528,7 @@ impl App {
             .items
             .iter()
             .find(|artist| artist.id == id)
+            .or_else(|| self.artist_pages.get(id).and_then(|page| page.artist.get()))
             .or_else(|| {
                 self.search
                     .results
@@ -3548,6 +3549,20 @@ impl App {
                         .and_then(|artists| artists.iter().find(|artist| artist.id == id))
                 })
             })
+    }
+
+    /// Loads just the artist metadata used by the Now Playing card. Its
+    /// image URL then goes through the shared, disk-backed artwork loader.
+    pub fn request_artist_details(&mut self, id: &str) {
+        if !self.network_reachable || !self.is_connected() {
+            return;
+        }
+        let page = self.artist_pages.entry(id.to_string()).or_default();
+        if matches!(page.artist, Loadable::NotLoaded) {
+            page.details_only = true;
+            page.artist = Loadable::Loading;
+            self.backend.api(ApiRequest::Artist { id: id.to_string() });
+        }
     }
 
     pub fn known_show(&self, id: &str) -> Option<&Show> {
@@ -7698,11 +7713,19 @@ impl App {
                 self.check_liked_songs();
                 let page = self.artist_pages.entry(id.clone()).or_default();
                 if self.network_reachable {
+                    let mut load_top_tracks = false;
                     if page.artist.needs_load() {
+                        page.details_only = false;
                         page.artist = Loadable::Loading;
                         self.backend.api(ApiRequest::Artist { id: id.clone() });
+                    } else if page.details_only && page.top_tracks.needs_load() {
+                        page.details_only = false;
+                        load_top_tracks = true;
                     }
                     let filter = page.filter;
+                    if load_top_tracks {
+                        self.request_artist_top_tracks(&id);
+                    }
                     self.load_artist_albums(&id, filter);
                     if page_related_needs_load(&self.artist_pages, &id) {
                         if let Some(page) = self.artist_pages.get_mut(&id) {
@@ -11400,7 +11423,7 @@ impl App {
                     if self
                         .artist_pages
                         .get(&id)
-                        .is_some_and(|page| page.top_tracks.needs_load())
+                        .is_some_and(|page| page.top_tracks.needs_load() && !page.details_only)
                     {
                         self.request_artist_top_tracks(&id);
                     }
@@ -17173,6 +17196,7 @@ impl App {
                 }
             }
             Action::RequestPlayCounts(uri) => self.request_play_counts(&uri),
+            Action::RequestArtistDetails(id) => self.request_artist_details(&id),
             Action::SetPrereleaseSaved { uri, saved } => {
                 if self.local_ready {
                     for page in self.album_pages.values_mut() {
@@ -22150,11 +22174,12 @@ mod tests {
         };
         panel(&mut app, &ctx);
         assert!(
-            (app.settings.queue_width - 360.0).abs() < 1.0,
+            (app.settings.queue_width - crate::settings::Settings::default().queue_width).abs()
+                < 1.0,
             "the panel opens at the default width"
         );
         assert!(
-            (stored_width(&ctx) - 360.0).abs() < 1.0,
+            (stored_width(&ctx) - crate::settings::Settings::default().queue_width).abs() < 1.0,
             "the panel draws at the default width"
         );
         // A fullscreen drag narrows the shared width while the side panel
@@ -22179,7 +22204,7 @@ mod tests {
             "the returning panel keeps the floor width"
         );
         assert!(
-            (stored_width(&ctx) - crate::theme::SIDE_PANEL_MIN_WIDTH).abs() < 1.0,
+            (stored_width(&ctx) - crate::ui::queue::SIDE_PANEL_MIN_WIDTH).abs() < 1.0,
             "the panel draws at its own minimum"
         );
         app.backend.shutdown();
@@ -39709,6 +39734,50 @@ mod tests {
             app.reset_data();
             assert!(app.artist_metadata_reads.is_empty());
         }
+    }
+
+    #[test]
+    fn now_playing_artist_details_load_once_and_supply_the_card_image() {
+        let mut app = headless_app();
+        app.auth = AuthStatus::Connected {
+            username: "alice".into(),
+        };
+        app.network_reachable = true;
+        app.backend.set_offline(true);
+        let ctx = egui::Context::default();
+        app.apply(Action::RequestArtistDetails("a1".into()), &ctx);
+        assert!(app.artist_pages["a1"].artist.is_loading());
+
+        // A frame redraw cannot enqueue another artist request while the
+        // first one is in flight.
+        app.apply(Action::RequestArtistDetails("a1".into()), &ctx);
+        assert!(app.artist_pages["a1"].artist.is_loading());
+
+        app.handle_api(ApiResponse::Artist {
+            id: "a1".into(),
+            result: Ok(crate::api::models::Artist {
+                id: "a1".into(),
+                name: "Artist".into(),
+                uri: "spotify:artist:a1".into(),
+                images: vec![crate::api::models::Image {
+                    url: "https://images.example/artist".into(),
+                    width: Some(640),
+                    height: Some(640),
+                }],
+                ..Default::default()
+            }),
+        });
+        let artist = app.known_artist("a1").unwrap();
+        assert_eq!(
+            crate::api::models::pick_image(&artist.images, 250),
+            Some("https://images.example/artist")
+        );
+        assert!(app.artist_pages["a1"].details_only);
+        assert!(matches!(
+            app.artist_pages["a1"].top_tracks,
+            Loadable::NotLoaded
+        ));
+        app.backend.shutdown();
     }
 
     #[test]

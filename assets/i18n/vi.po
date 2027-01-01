@@ -4415,3 +4415,7 @@ msgstr "Ngày thêm"
 msgctxt "column heading"
 msgid "Plays"
 msgstr "Lượt phát"
+
+#: src/ui/playing_details.rs
+msgid "Main Artist"
+msgstr "Nghệ sĩ chính"

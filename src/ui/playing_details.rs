@@ -59,7 +59,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                     .unwrap_or_else(|| {
                         crate::i18n::gettext(app.locale, "Now playing").into_owned()
                     });
-                theme::text(ui, heading, theme::bold(12.5), palette.text);
+                theme::text(ui, heading, theme::bold(14.0), palette.text);
                 ui.add_space(12.0);
                 let side = ui.available_width();
                 let (rect, _) = ui.allocate_exact_size(Vec2::splat(side), egui::Sense::hover());
@@ -159,8 +159,20 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                         .known_artist(id)
                         .and_then(|a| crate::api::models::pick_image(&a.images, app.art_px(side)))
                         .map(str::to_owned);
+                    if image.is_none()
+                        && app.network_reachable
+                        && app.is_connected()
+                        && app.artist_pages.get(id).is_none_or(|page| {
+                            matches!(page.artist, crate::model::Loadable::NotLoaded)
+                        })
+                    {
+                        app.actions
+                            .push(Action::RequestArtistDetails(id.to_string()));
+                    }
                     let following = app.is_saved(&uri).unwrap_or(false);
                     let profile = app.artist_profiles.get(&uri);
+                    let verified = profile.and_then(|p| p.verified) == Some(true);
+                    let biography = profile.and_then(|p| p.biography.clone());
                     ui.add_space(20.0);
                     Frame::new()
                         .fill(palette.surface)
@@ -205,7 +217,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                                             theme::bold(12.5),
                                             palette.text,
                                         );
-                                        if profile.and_then(|p| p.verified) == Some(true) {
+                                        if verified {
                                             theme::icon(
                                                 ui,
                                                 Icon::BadgeCheckFilled,
@@ -214,56 +226,46 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                                             );
                                         }
                                     });
-                                    ui.horizontal(|ui| {
-                                        if let Some(count) = app.play_counts.get(&uri) {
-                                            let label = crate::i18n::ngettext(
-                                                app.locale,
-                                                "{count} monthly listener",
-                                                "{count} monthly listeners",
-                                                u32::try_from(*count).unwrap_or(u32::MAX),
-                                            )
-                                            .replace("{count}", &crate::util::format_count(*count));
-                                            theme::text(
-                                                ui,
-                                                label,
-                                                theme::regular(11.0),
-                                                palette.secondary,
-                                            );
-                                        }
-                                        let following_label = crate::i18n::pgettext(
-                                            app.locale,
-                                            "artist",
-                                            if following { "Following" } else { "Follow" },
-                                        );
-                                        if ui
-                                            .with_layout(
-                                                egui::Layout::right_to_left(egui::Align::Center),
+                                    ui.add_space(6.0);
+                                    // The button takes its room first, so a long
+                                    // listener count wraps instead of sliding under it.
+                                    ui.allocate_ui_with_layout(
+                                        egui::vec2(side - 24.0, 24.0),
+                                        egui::Layout::right_to_left(egui::Align::Center),
+                                        |ui| {
+                                            if follow_button(ui, app, following).clicked() {
+                                                app.actions.push(Action::ToggleSaved(uri.clone()));
+                                            }
+                                            ui.with_layout(
+                                                egui::Layout::left_to_right(egui::Align::Center),
                                                 |ui| {
-                                                    ui.spacing_mut().button_padding =
-                                                        egui::vec2(12.0, 4.0);
-                                                    ui.add(
-                                                        egui::Button::new(
-                                                            egui::RichText::new(
-                                                                following_label.as_ref(),
-                                                            )
-                                                            .font(theme::bold(11.0))
-                                                            .color(palette.text),
+                                                    if let Some(count) = app.play_counts.get(&uri) {
+                                                        let label = crate::i18n::ngettext(
+                                                            app.locale,
+                                                            "{count} monthly listener",
+                                                            "{count} monthly listeners",
+                                                            u32::try_from(*count)
+                                                                .unwrap_or(u32::MAX),
                                                         )
-                                                        .fill(egui::Color32::TRANSPARENT)
-                                                        .stroke(egui::Stroke::new(1.0, palette.dim))
-                                                        .corner_radius(12)
-                                                        .min_size(egui::vec2(0.0, 24.0)),
-                                                    )
+                                                        .replace(
+                                                            "{count}",
+                                                            &crate::util::format_count(*count),
+                                                        );
+                                                        ui.add(
+                                                            egui::Label::new(
+                                                                egui::RichText::new(label)
+                                                                    .font(theme::regular(11.0))
+                                                                    .color(palette.secondary),
+                                                            )
+                                                            .wrap(),
+                                                        );
+                                                    }
                                                 },
-                                            )
-                                            .inner
-                                            .clicked()
-                                        {
-                                            app.actions.push(Action::ToggleSaved(uri.clone()));
-                                        }
-                                    });
-                                    if let Some(bio) = profile.and_then(|p| p.biography.as_deref())
-                                    {
+                                            );
+                                        },
+                                    );
+                                    ui.add_space(4.0);
+                                    if let Some(bio) = biography.as_deref() {
                                         let mut preview: String = bio.chars().take(220).collect();
                                         if preview.len() < bio.len() {
                                             preview.push('…');
@@ -293,36 +295,131 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                                 theme::bold(12.5),
                                 palette.text,
                             );
-                            ui.add_space(4.0);
+                            for artist in &now.artists {
+                                ui.add_space(10.0);
+                                ui.allocate_ui_with_layout(
+                                    egui::vec2(side - 24.0, 30.0),
+                                    egui::Layout::right_to_left(egui::Align::Center),
+                                    |ui| {
+                                        if let Some(id) = &artist.id {
+                                            let uri = format!("spotify:artist:{id}");
+                                            let following = app.is_saved(&uri).unwrap_or(false);
+                                            if follow_button(ui, app, following).clicked() {
+                                                app.actions.push(Action::ToggleSaved(uri));
+                                            }
+                                        }
+                                        ui.with_layout(
+                                            egui::Layout::top_down(egui::Align::Min),
+                                            |ui| {
+                                                if let Some(id) = &artist.id {
+                                                    if theme::link(
+                                                        ui,
+                                                        &artist.name,
+                                                        theme::medium(11.5),
+                                                        palette.text,
+                                                    )
+                                                    .clicked()
+                                                    {
+                                                        app.actions.push(Action::Open(
+                                                            Page::Artist(id.clone()),
+                                                        ));
+                                                    }
+                                                } else {
+                                                    theme::text(
+                                                        ui,
+                                                        &artist.name,
+                                                        theme::medium(11.5),
+                                                        palette.text,
+                                                    );
+                                                }
+                                                theme::text(
+                                                    ui,
+                                                    crate::i18n::gettext(app.locale, "Main Artist"),
+                                                    theme::regular(11.0),
+                                                    palette.secondary,
+                                                );
+                                            },
+                                        );
+                                    },
+                                );
+                            }
+                        });
+                }
+                if matches!(app.queue, crate::model::Loadable::NotLoaded)
+                    && app.network_reachable
+                    && app.is_connected()
+                {
+                    app.actions.push(Action::RefreshQueue);
+                }
+                if let Some(next) = app.queue.get().and_then(|queue| queue.queue.first()) {
+                    ui.add_space(13.0);
+                    Frame::new()
+                        .fill(palette.surface)
+                        .corner_radius(6)
+                        .inner_margin(Margin::same(12))
+                        .show(ui, |ui| {
+                            ui.set_width((side - 24.0).max(0.0));
                             theme::text(
                                 ui,
-                                crate::i18n::gettext(app.locale, "Artists"),
-                                theme::medium(11.5),
-                                palette.secondary,
+                                crate::i18n::gettext(app.locale, "Next up"),
+                                theme::bold(12.5),
+                                palette.text,
                             );
-                            for artist in &now.artists {
-                                if let Some(id) = &artist.id {
-                                    if theme::link(
-                                        ui,
-                                        &artist.name,
-                                        theme::medium(11.5),
-                                        palette.text,
-                                    )
-                                    .clicked()
-                                    {
-                                        app.actions.push(Action::Open(Page::Artist(id.clone())));
-                                    }
-                                } else {
+                            ui.add_space(8.0);
+                            ui.horizontal(|ui| {
+                                let image_size = 48.0;
+                                let (next_rect, _) = ui.allocate_exact_size(
+                                    Vec2::splat(image_size),
+                                    egui::Sense::hover(),
+                                );
+                                widgets::paint_cover(
+                                    ui,
+                                    &palette,
+                                    next.image(app.art_px(image_size)),
+                                    next_rect,
+                                    4.0,
+                                    Icon::Music,
+                                    Some(app.backend.art()),
+                                );
+                                ui.vertical(|ui| {
                                     theme::text(
                                         ui,
-                                        &artist.name,
-                                        theme::regular(11.5),
+                                        next.name(),
+                                        theme::semibold(12.0),
                                         palette.text,
                                     );
-                                }
-                            }
+                                    theme::text(
+                                        ui,
+                                        next.subtitle(),
+                                        theme::regular(11.0),
+                                        palette.secondary,
+                                    );
+                                });
+                            });
                         });
                 }
             });
         });
+}
+
+/// The outlined Follow / Following pill of the artist card and credits.
+fn follow_button(ui: &mut egui::Ui, app: &App, following: bool) -> egui::Response {
+    let label = crate::i18n::pgettext(
+        app.locale,
+        "artist",
+        if following { "Following" } else { "Follow" },
+    );
+    let palette = app.palette;
+    ui.spacing_mut().button_padding = egui::vec2(12.0, 4.0);
+    ui.add(
+        egui::Button::new(
+            egui::RichText::new(label.as_ref())
+                .font(theme::bold(11.0))
+                .color(palette.text),
+        )
+        .fill(egui::Color32::TRANSPARENT)
+        .stroke(egui::Stroke::new(1.0, palette.dim))
+        .corner_radius(12)
+        .min_size(egui::vec2(0.0, 24.0)),
+    )
 }
