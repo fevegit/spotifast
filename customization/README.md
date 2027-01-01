@@ -1,10 +1,14 @@
 # Windows customization
 
-The upstream stable tag is recorded in `customization/upstream-version`.
-The scheduled workflow merges stable releases and stops on conflicts or failed
-tests. Resolve conflicts on main and rerun it. Successful validation pushes
-the merge. Publishing also requires the repository variable
-`SPOTIFAST_ALLOW_RELEASE=true`, which is disabled by default.
+This fork is based on the upstream tag in `customization/upstream-version`. It
+does not follow upstream by itself: to take a newer upstream release, merge it
+by hand, set the version in Cargo.toml and Cargo.lock above the last release,
+and run the checks below.
+
+To publish, run the **Windows release** workflow from the Actions tab. It
+tests, builds, signs the checksums and publishes `v<version>` from Cargo.toml,
+with the notes in `customization/release-notes.md`. It refuses a version that
+is already published.
 
 The updater uses fevegit/spotifast and the Ed25519 public key in
 `assets/update-public-key.hex`. The private key belongs in the Actions secret
@@ -25,6 +29,5 @@ synthetic demo activity. GPU counters may be unavailable and then remain null.
 Real audio and Connect require an authenticated session and separate
 verification.
 
-The Spotify mark is sourced from https://cdn.simpleicons.org/spotify/1ED760.
-Spotify is a trademark of Spotify AB. This personal customization is not an
-official Spotify product.
+Spotify is a trademark of Spotify AB. This fork is not an official Spotify
+product.

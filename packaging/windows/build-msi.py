@@ -32,7 +32,7 @@ ACTIONS = ("running-copy.c", "update-leftovers.c")
 EXTENSIONS = (f"WixToolset.UI.wixext/{WIX}", f"WixToolset.Util.wixext/{WIX}")
 # native-packages architecture: WiX -arch value and PE machine type.
 ARCHES = {"amd64": ("x64", 0x8664), "arm64": ("arm64", 0xAA64)}
-PAYLOAD = ("spotifast.exe", "README.md", "LICENSE", "spotifast-installer.txt")
+PAYLOAD = ("spotifast.exe", "README.md", "LICENSE", "THIRD-PARTY-NOTICES.txt", "spotifast-installer.txt")
 # Variables the build sets itself; the identity ones come from NAME=VALUE.
 BUILT = {"Version", "Payload", "CustomActions", "LicenseRtf", "Icon"}
 
