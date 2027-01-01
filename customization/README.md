@@ -17,10 +17,13 @@ the user's desktop. Demo artwork comes from seeded remote images and may fail
 to load without network access.
 
 Run `python customization/benchmark.py BASELINE CANDIDATE OUTPUT.json --gpu`
-for three alternating samples per scenario. Results describe synthetic demo
-activity. Posted input and minimization depend on Windows handling the messages.
-GPU counters may be unavailable and then remain null. Real audio and Connect
-require an authenticated session and separate verification.
+for three alternating samples per scenario, and seven where input is posted. The scroll scenario opens a 40 song
+playlist, posts five Page Down and five Page Up presses on a fixed schedule,
+and fails if the route is incomplete. The navigation scenario opens two
+playlists in turn from the library. Results describe
+synthetic demo activity. GPU counters may be unavailable and then remain null.
+Real audio and Connect require an authenticated session and separate
+verification.
 
 The Spotify mark is sourced from https://cdn.simpleicons.org/spotify/1ED760.
 Spotify is a trademark of Spotify AB. This personal customization is not an

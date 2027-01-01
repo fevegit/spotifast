@@ -40,21 +40,27 @@ callback_type = c.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
 u.EnumDesktopWindows.argtypes = [w.HANDLE, callback_type, w.LPARAM]
 u.GetWindowThreadProcessId.argtypes = [w.HWND, c.POINTER(w.DWORD)]
 u.IsWindowVisible.argtypes = [w.HWND]
+u.GetClientRect.argtypes = [w.HWND, c.POINTER(w.RECT)]
 u.ShowWindowAsync.argtypes = [w.HWND, c.c_int]
 u.PostMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
 u.ClientToScreen.argtypes = [w.HWND, c.POINTER(w.POINT)]
 
-def mouse(hwnd, x, y, wheel=False):
-    point = w.POINT(x, y)
+def mouse(hwnd, x, y):
     packed = (y << 16) | x
-    if wheel:
-        if u.ClientToScreen(hwnd, c.byref(point)):
-            screen = ((point.y & 0xffff) << 16) | (point.x & 0xffff)
-            u.PostMessageW(hwnd, 0x020A, (120 & 0xffff) << 16, screen)
-    else:
-        u.PostMessageW(hwnd, 0x0200, 0, packed)
-        u.PostMessageW(hwnd, 0x0201, 1, packed)
-        u.PostMessageW(hwnd, 0x0202, 0, packed)
+    u.PostMessageW(hwnd, 0x0200, 0, packed)
+    u.PostMessageW(hwnd, 0x0201, 1, packed)
+    u.PostMessageW(hwnd, 0x0202, 0, packed)
+
+def page_key(hwnd, down):
+    """Press Page Down or Page Up, which scroll the page without a pointer.
+
+    The desktop under test has no cursor, so Windows takes the pointer out of
+    the window right after each posted move and a wheel has nothing to scroll.
+    """
+    key, scan = (0x22, 0x51) if down else (0x21, 0x49)
+    lparam = 1 | (scan << 16) | (1 << 24)
+    u.PostMessageW(hwnd, 0x0100, key, lparam)
+    u.PostMessageW(hwnd, 0x0101, key, lparam | (3 << 30))
 
 def find_window(desktop, pid):
     found = []
@@ -62,7 +68,11 @@ def find_window(desktop, pid):
     def visit(hwnd, _):
         owner = w.DWORD()
         u.GetWindowThreadProcessId(hwnd, c.byref(owner))
-        if owner.value == pid and u.IsWindowVisible(hwnd):
+        # winit also keeps a visible window of no size for its own messages;
+        # input posted there never reaches the app.
+        area = w.RECT()
+        u.GetClientRect(hwnd, c.byref(area))
+        if owner.value == pid and u.IsWindowVisible(hwnd) and area.right > 1 and area.bottom > 1:
             found.append(hwnd)
         return True
     u.EnumDesktopWindows(desktop, visit, 0)
@@ -86,9 +96,11 @@ def run(exe, args):
         restored=False
         gpu_job=None
         timed_exit=False
-        next_input=3
+        next_input=3.0
         input_count=0
-        while k.WaitForSingleObject(proc.handle,250)==258:
+        input_schedule=[]
+        wait_ms=50 if os.getenv("SPOTIFAST_BENCH_INPUT") else 250
+        while k.WaitForSingleObject(proc.handle,wait_ms)==258:
             if time.perf_counter()-start > 45:
                 k.TerminateProcess(proc.handle,1); k.WaitForSingleObject(proc.handle,5000)
                 raise TimeoutError("Demo exceeded 45 seconds")
@@ -103,19 +115,28 @@ def run(exe, args):
                 if elapsed >= 6 and not restored:
                     u.ShowWindowAsync(hwnd, 9)
                     restored=True
-            if hwnd and 3 <= elapsed < 7 and elapsed >= next_input:
-                mode=os.getenv("SPOTIFAST_BENCH_INPUT")
+            mode=os.getenv("SPOTIFAST_BENCH_INPUT")
+            if hwnd and mode and elapsed < 7.0 and elapsed >= next_input:
                 if mode == "scroll":
-                    mouse(hwnd, 750, 450, wheel=True)
+                    # Five pages down and five back. Absolute timestamps keep a
+                    # late message from stretching the path being measured.
+                    page_key(hwnd, down=input_count < 5)
                     input_count += 1
                 elif mode == "navigation":
-                    mouse(hwnd, 110, 215) if input_count % 2 == 0 else mouse(hwnd, 570, 22)
+                    # Two library rows that open a playlist in the original
+                    # layout and in this one alike.
+                    mouse(hwnd, 110, 350 if input_count % 2 == 0 else 470)
                     input_count += 1
-                next_input=elapsed + 0.4
+                input_schedule.append(round(elapsed, 3))
+                next_input=3.0 + input_count * 0.4
             if os.getenv("SPOTIFAST_BENCH_GPU") and elapsed >= 4 and gpu_job is None:
                 query = (f"$rows=@(Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine "
                          f"-Filter \"Name LIKE 'pid_{proc.pid}_%'\" -ErrorAction Stop); "
-                         "if ($rows.Count) { @{count=$rows.Count;sum=($rows | Measure-Object UtilizationPercentage -Sum).Sum} | ConvertTo-Json -Compress }")
+                         "$values=@(); $seen=0; for($i=0;$i -lt 6;$i++){ "
+                         f"$rows=@(Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine -Filter \"Name LIKE 'pid_{proc.pid}_%'\" -ErrorAction Stop); "
+                         "if($rows.Count){$seen=$rows.Count;$values+=($rows | Measure-Object UtilizationPercentage -Sum).Sum}; "
+                         "Start-Sleep -Milliseconds 500 }; "
+                         "if($values.Count){ @{count=$seen;sum=($values | Measure-Object -Average).Average} | ConvertTo-Json -Compress }")
                 gpu_job=subprocess.Popen(["powershell","-NoProfile","-NonInteractive","-Command",query],
                     stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,creationflags=subprocess.CREATE_NO_WINDOW)
             samples.append((elapsed,*sample(proc.handle)))
@@ -138,7 +159,7 @@ def run(exe, args):
             except (subprocess.TimeoutExpired, ValueError, KeyError):
                 gpu_job.kill()
                 gpu_job.wait()
-        return {"ready_seconds":ready,"gpu_engine_sum_percent":gpu,"gpu_counter_instances":gpu_count,"posted_input_count":input_count,"samples":samples}
+        return {"ready_seconds":ready,"gpu_engine_sum_percent":gpu,"gpu_counter_instances":gpu_count,"posted_input_count":input_count,"input_schedule_seconds":input_schedule,"samples":samples}
     finally:
         if gpu_job and gpu_job.poll() is None:
             gpu_job.kill()

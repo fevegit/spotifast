@@ -111,7 +111,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Move-Item target/release/spotifast.exe target/release/baseline.exe
           Move-Item target/release/candidate.exe target/release/spotifast.exe
-          python customization/benchmark.py target/release/baseline.exe target/release/spotifast.exe performance.json
+          python customization/benchmark.py target/release/baseline.exe target/release/spotifast.exe performance.json --gpu
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python customization/performance-check.py performance.json
       - name: Push validated upstream changes

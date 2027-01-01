@@ -405,7 +405,7 @@ cpal = { git = "https://github.com/crmne/cpal", rev = "fcd8b6ebee9d822426fa8d683
 # so libprojectM links for Windows on ARM. Its libprojectM comes from
 # crmne/projectm's spotifast branch, which adds a length check on HLSL
 # identifiers. Drop each when upstream releases it.
-projectm-sys = { git = "https://github.com/crmne/projectm-rs", rev = "93852ff7299e5a63ed1315437593fc70915c0863" }
+projectm-sys = { git = "https://github.com/fevegit/projectm-rs", rev = "32ea0fc" }
 # hyper-proxy2's unreleased rustls 0.23 update plus our upstream provider
 # compatibility fix. Drop this fork when a release includes both changes.
 hyper-proxy2 = { git = "https://github.com/crmne/hyper-proxy2", rev = "efca4811371ddae81c06be168de54194938d70b1" }
